@@ -15,9 +15,10 @@ const Trace = (() => {
 
   function collector() {
     const rows=new Map(),parents=new Map(),names=new Map();
+    const responses=new Map(),snapshots=[];
     const stats={files:0,invalid:0,missing:0,weak:0,conflicts:0,duplicates:0,orphan:0,failed:0};
     let serial=0;
-    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0}){
+    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0,counter}){
       const d=typeof timestamp==='number' && Number.isSafeInteger(timestamp)?Math.floor(timestamp/DAY):
         typeof timestamp==='string' && /^\d{4}-\d\d-\d\dT/.test(timestamp)?day(timestamp):NaN;
       if(!Number.isFinite(d)||d<firstDay||d>lastDay||
@@ -27,8 +28,21 @@ const Trace = (() => {
       const group=sessionKey(tool,sid);
       if(project && (!agent||!names.has(group)))names.set(group,project);
       const index=key?tool+'\0'+key:++serial;
-      const old=rows.get(index);
       const rec={tool,d,sid,agent,a,model:id(model)||'unknown',root,raw:a.slice(),copies:1,priority};
+      if(tool==='Codex' && counter!==undefined){
+        // Limits snapshots can use a different cumulative counter from the response.
+        // Keep distinct response IDs even when both counters and token counts coincide.
+        const fingerprint=sessionKey(agent||sid,a.join(','));
+        const item={index,counter,time:Date.parse(timestamp)};
+        if(!priority){snapshots.push({...item,fingerprint,rec});return;}
+        if(!responses.has(fingerprint))responses.set(fingerprint,[]);
+        responses.get(fingerprint).push(item);
+      }
+      merge(index,rec);
+    }
+    function merge(index,rec){
+      const {a,agent,priority}=rec;
+      const old=rows.get(index);
       if(!old){rows.set(index,rec);return;}
       stats.duplicates++;
       if(old.a.some((v,i)=>v!==a[i]))stats.conflicts++;
@@ -65,6 +79,17 @@ const Trace = (() => {
       });
     }
     function finish(){
+      for(const s of snapshots){
+        let match,nearest=Infinity;
+        for(const r of responses.get(s.fingerprint)||[]){
+          const distance=Math.abs(r.time-s.time);
+          if(r.counter && r.counter===s.counter){match=r;break;}
+          if(distance<=300000 && distance<nearest){match=r;nearest=distance;}
+        }
+        merge(match?.index??s.index,s.rec);
+      }
+      snapshots.length=0;
+      responses.clear();
       const data=[...rows.values()],mains=new Set(),unlinked=new Set(),tools=new Map();
       let first=Infinity,last=-Infinity;
       for(const r of data)if(!r.agent)mains.add(sessionKey(r.tool,r.sid));

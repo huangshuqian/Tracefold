@@ -45,9 +45,13 @@ func project(r object) object {
 		q := selectFields(p, "id", "model", "type", "session_id", "thread_id", "response_id")
 		cwd(q, p)
 		if typ == "session_meta" {
-			spawn := nested(nested(nested(p["source"])["subagent"])["thread_spawn"])
+			subagent := nested(p["source"])["subagent"]
+			spawn := nested(nested(subagent)["thread_spawn"])
 			if parent, ok := spawn["parent_thread_id"].(string); ok {
 				q["source"] = object{"subagent": object{"thread_spawn": object{"parent_thread_id": parent}}}
+			} else if subagent != nil {
+				// Only the marker is needed. Do not forward arbitrary subagent metadata.
+				q["source"] = object{"subagent": true}
 			}
 		}
 		if info := nested(p["info"]); info != nil {

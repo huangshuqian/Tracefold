@@ -265,9 +265,11 @@ const TraceFormats=(()=>{
       if(!p)return;
       if(r.type==='session_meta'){
         thread=clean(p.id)||base;
-        const spawned=p.source?.subagent?.thread_spawn;
+        const subagent=p.source?.subagent;
+        const spawned=subagent?.thread_spawn;
         parent=clean(spawned?.parent_thread_id);
-        if(parent && clean(p.session_id) && p.session_id!==thread)parent=clean(p.session_id);
+        // Some clients identify a worker with subagent.other and only a root session ID.
+        if(subagent && clean(p.session_id) && p.session_id!==thread)parent=clean(p.session_id);
         project=leaf(p.cwd);
         model=clean(p.model);
         previous=undefined;
@@ -286,7 +288,7 @@ const TraceFormats=(()=>{
       const total=detailed?info.thread_token_usage:info.total_token_usage;
       const cumulative=usage(total);
       let a=usage(detailed?info.usage:info.last_token_usage);
-      if(cumulative?.every(valid)){
+      if(!detailed && cumulative?.every(valid)){
         if(!a){
           a=previous?cumulative.map((v,i)=>v-previous[i]):cumulative;
           if(a.some(v=>v<0))a=cumulative; // Counter reset.
@@ -299,9 +301,11 @@ const TraceFormats=(()=>{
       // One response may appear both as a usage record and as several limit snapshots.
       const counter=valid(total?.total_tokens)&&total.total_tokens>0 ? total.total_tokens :
         cumulative?.every(valid)?cumulative.reduce((a,b)=>a+b,0):0;
-      const key=counter?signature(sid,'total',counter):clean(p.response_id)||signature(sid,r.timestamp,a);
+      const response=detailed && clean(p.response_id);
+      const key=response?signature(sid,'response',response):
+        counter?signature(sid,'total',counter):signature(sid,r.timestamp,a);
       add({tool:'Codex',sid:parent||sid,agent:parent?sid:'',project,model:clean(p.model)||model,
-        key,timestamp:r.timestamp,a,priority:detailed?1:0});
+        key,timestamp:r.timestamp,a,priority:detailed?1:0,counter});
     };
   }
 
@@ -429,9 +433,10 @@ const Trace = (() => {
 
   function collector() {
     const rows=new Map(),parents=new Map(),names=new Map();
+    const responses=new Map(),snapshots=[];
     const stats={files:0,invalid:0,missing:0,weak:0,conflicts:0,duplicates:0,orphan:0,failed:0};
     let serial=0;
-    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0}){
+    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0,counter}){
       const d=typeof timestamp==='number' && Number.isSafeInteger(timestamp)?Math.floor(timestamp/DAY):
         typeof timestamp==='string' && /^\d{4}-\d\d-\d\dT/.test(timestamp)?day(timestamp):NaN;
       if(!Number.isFinite(d)||d<firstDay||d>lastDay||
@@ -441,8 +446,21 @@ const Trace = (() => {
       const group=sessionKey(tool,sid);
       if(project && (!agent||!names.has(group)))names.set(group,project);
       const index=key?tool+'\0'+key:++serial;
-      const old=rows.get(index);
       const rec={tool,d,sid,agent,a,model:id(model)||'unknown',root,raw:a.slice(),copies:1,priority};
+      if(tool==='Codex' && counter!==undefined){
+        // Limits snapshots can use a different cumulative counter from the response.
+        // Keep distinct response IDs even when both counters and token counts coincide.
+        const fingerprint=sessionKey(agent||sid,a.join(','));
+        const item={index,counter,time:Date.parse(timestamp)};
+        if(!priority){snapshots.push({...item,fingerprint,rec});return;}
+        if(!responses.has(fingerprint))responses.set(fingerprint,[]);
+        responses.get(fingerprint).push(item);
+      }
+      merge(index,rec);
+    }
+    function merge(index,rec){
+      const {a,agent,priority}=rec;
+      const old=rows.get(index);
       if(!old){rows.set(index,rec);return;}
       stats.duplicates++;
       if(old.a.some((v,i)=>v!==a[i]))stats.conflicts++;
@@ -479,6 +497,17 @@ const Trace = (() => {
       });
     }
     function finish(){
+      for(const s of snapshots){
+        let match,nearest=Infinity;
+        for(const r of responses.get(s.fingerprint)||[]){
+          const distance=Math.abs(r.time-s.time);
+          if(r.counter && r.counter===s.counter){match=r;break;}
+          if(distance<=300000 && distance<nearest){match=r;nearest=distance;}
+        }
+        merge(match?.index??s.index,s.rec);
+      }
+      snapshots.length=0;
+      responses.clear();
       const data=[...rows.values()],mains=new Set(),unlinked=new Set(),tools=new Map();
       let first=Infinity,last=-Infinity;
       for(const r of data)if(!r.agent)mains.add(sessionKey(r.tool,r.sid));
@@ -841,7 +870,7 @@ function quality(){
   ])}
   <h3>${T('全部导入文件','Entire import')}</h3>
   ${kv([[T('日志文件','Files'),s.files],[T('读取失败或中断','Read errors'),s.failed],[T('损坏、超长或字段异常','Invalid rows'),s.invalid],[T('缺少用量的回复','Missing usage'),s.missing],[T('缺少消息 ID 的行','Missing message ID'),s.weak],[T('重复行数值不一致','Conflicting duplicates'),s.conflicts],[T('找不到主记录的会话组','Unlinked groups'),s.orphan]])}
-  ${para('同一工具内按消息或请求 ID 合并。Codex 按线程和累计用量识别重复快照，优先使用单次用量明细。没有 ID 的 Cursor 行逐条计算。','IDs are scoped to the originating tool. Codex matches snapshots by thread and cumulative usage, preferring per-response details. Cursor rows without IDs count individually.')}
+  ${para('Codex 优先按线程和响应 ID 统计。单次用量相同且累计值一致或相隔不超过 5 分钟的快照并入明细。无 ID 的 Cursor 行逐条计算。','Codex prefers response IDs within each thread. A snapshot with identical usage matches a response if counters agree or timestamps are within five minutes. Cursor rows without IDs count individually.')}
   ${para('Cursor 按 UTC 日期和模型分组。未标注子代理的用量计入主会话。不同工具的调用记录粒度可能不同。','Cursor groups usage by UTC day and model. Usage without a subagent marker counts as main. Tools may report calls at different granularities.')}
   ${para('全部 Token 为普通输入、输出、缓存写入和读取之和，各项价格不同。缺失日期在图中按零显示。仅导入主文件会漏掉子代理。','Total tokens sum uncached input, output, cache writes and reads. Rates differ. Missing days plot as zero. Main files alone may omit agents.')}`);
 }

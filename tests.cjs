@@ -191,6 +191,28 @@ test('Codex prefers a detailed response model over a matching snapshot regardles
     assert.deepEqual(db.data[0].a,[200,100,0,800]);
   }
 });
+test('Codex reconciles drifting counters without merging distinct response IDs or older calls',async()=>{
+  const meta={type:'session_meta',payload:{id:'s'}};
+  const u={input_tokens:120,cached_input_tokens:100,output_tokens:10};
+  const detail=id=>({type:'token_usage_record',timestamp,payload:{thread_id:'s',response_id:id,usage:u,thread_token_usage:{total_tokens:980}}});
+  const snap={...event({total_token_usage:{total_tokens:600},last_token_usage:u}),timestamp:'2026-12-22T09:01:40Z'};
+  const early={...event({total_token_usage:{total_tokens:130},last_token_usage:u}),timestamp:'2026-12-22T05:00:00Z'};
+  const a=jsonl(meta,detail('one'),detail('two'),detail('two')),b=jsonl(meta,early,snap,snap);
+  for(const order of [[a,b],[b,a]]){
+    const db=await T.read(order);
+    const now=T.compare(db,day,1).now;
+    assert.deepEqual([now.calls,now.total,now.raw,now.duplicates],[3,390,780,3]);
+    assert.equal(JSON.stringify(db).includes('one'),false);
+  }
+});
+test('Codex other subagents use the root session without treating ordinary forks as agents',async()=>{
+  const meta=(id,source)=>({type:'session_meta',payload:{id,session_id:'root',source}});
+  const call=n=>event({last_token_usage:{input_tokens:n}});
+  const db=await T.read([jsonl(meta('root','cli'),call(1)),jsonl(meta('sub',{subagent:{other:'test'}}),call(2)),
+    jsonl(meta('fork','cli'),call(4))]);
+  const n=T.compare(db,day,1).now;
+  assert.deepEqual([n.main,n.sub,n.sessions.length,n.agents,db.stats.orphan],[5,2,2,1,0]);
+});
 test('Gemini JSON and append-only JSONL merge message updates and account for cached, tool and thought tokens',async()=>{
   const {messages,...meta}=JSON.parse(await extra[2].text());
   const m=messages[0];

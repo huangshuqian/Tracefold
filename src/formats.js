@@ -26,9 +26,11 @@ const TraceFormats=(()=>{
       if(!p)return;
       if(r.type==='session_meta'){
         thread=clean(p.id)||base;
-        const spawned=p.source?.subagent?.thread_spawn;
+        const subagent=p.source?.subagent;
+        const spawned=subagent?.thread_spawn;
         parent=clean(spawned?.parent_thread_id);
-        if(parent && clean(p.session_id) && p.session_id!==thread)parent=clean(p.session_id);
+        // Some clients identify a worker with subagent.other and only a root session ID.
+        if(subagent && clean(p.session_id) && p.session_id!==thread)parent=clean(p.session_id);
         project=leaf(p.cwd);
         model=clean(p.model);
         previous=undefined;
@@ -47,7 +49,7 @@ const TraceFormats=(()=>{
       const total=detailed?info.thread_token_usage:info.total_token_usage;
       const cumulative=usage(total);
       let a=usage(detailed?info.usage:info.last_token_usage);
-      if(cumulative?.every(valid)){
+      if(!detailed && cumulative?.every(valid)){
         if(!a){
           a=previous?cumulative.map((v,i)=>v-previous[i]):cumulative;
           if(a.some(v=>v<0))a=cumulative; // Counter reset.
@@ -60,9 +62,11 @@ const TraceFormats=(()=>{
       // One response may appear both as a usage record and as several limit snapshots.
       const counter=valid(total?.total_tokens)&&total.total_tokens>0 ? total.total_tokens :
         cumulative?.every(valid)?cumulative.reduce((a,b)=>a+b,0):0;
-      const key=counter?signature(sid,'total',counter):clean(p.response_id)||signature(sid,r.timestamp,a);
+      const response=detailed && clean(p.response_id);
+      const key=response?signature(sid,'response',response):
+        counter?signature(sid,'total',counter):signature(sid,r.timestamp,a);
       add({tool:'Codex',sid:parent||sid,agent:parent?sid:'',project,model:clean(p.model)||model,
-        key,timestamp:r.timestamp,a,priority:detailed?1:0});
+        key,timestamp:r.timestamp,a,priority:detailed?1:0,counter});
     };
   }
 

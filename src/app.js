@@ -164,7 +164,7 @@ function quality(){
   ])}
   <h3>${T('全部导入文件','Entire import')}</h3>
   ${kv([[T('日志文件','Files'),s.files],[T('读取失败或中断','Read errors'),s.failed],[T('损坏、超长或字段异常','Invalid rows'),s.invalid],[T('缺少用量的回复','Missing usage'),s.missing],[T('缺少消息 ID 的行','Missing message ID'),s.weak],[T('重复行数值不一致','Conflicting duplicates'),s.conflicts],[T('找不到主记录的会话组','Unlinked groups'),s.orphan]])}
-  ${para('同一工具内按消息或请求 ID 合并。Codex 按线程和累计用量识别重复快照，优先使用单次用量明细。没有 ID 的 Cursor 行逐条计算。','IDs are scoped to the originating tool. Codex matches snapshots by thread and cumulative usage, preferring per-response details. Cursor rows without IDs count individually.')}
+  ${para('Codex 优先按线程和响应 ID 统计。单次用量相同且累计值一致或相隔不超过 5 分钟的快照并入明细。无 ID 的 Cursor 行逐条计算。','Codex prefers response IDs within each thread. A snapshot with identical usage matches a response if counters agree or timestamps are within five minutes. Cursor rows without IDs count individually.')}
   ${para('Cursor 按 UTC 日期和模型分组。未标注子代理的用量计入主会话。不同工具的调用记录粒度可能不同。','Cursor groups usage by UTC day and model. Usage without a subagent marker counts as main. Tools may report calls at different granularities.')}
   ${para('全部 Token 为普通输入、输出、缓存写入和读取之和，各项价格不同。缺失日期在图中按零显示。仅导入主文件会漏掉子代理。','Total tokens sum uncached input, output, cache writes and reads. Rates differ. Missing days plot as zero. Main files alone may omit agents.')}`);
 }

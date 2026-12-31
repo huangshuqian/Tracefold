@@ -84,6 +84,14 @@ func TestUsageOnlySkipsConversations(t *testing.T) {
 	}
 }
 
+func TestCodexOtherSubagent(t *testing.T) {
+	input := `{"type":"session_meta","payload":{"id":"child","session_id":"parent","source":{"subagent":{"other":"private"}}}}`
+	text, err := usageOnly(strings.NewReader(input), false)
+	if err != nil || !strings.Contains(text, `"subagent":true`) || !strings.Contains(text, `"session_id":"parent"`) || strings.Contains(text, "private") {
+		t.Fatal("expected anonymous subagent marker and parent ID")
+	}
+}
+
 func TestSourcesStayScoped(t *testing.T) {
 	for name, want := range map[string]bool{
 		"x/chats/session-1.json": true, "x/chats/session-2.jsonl": true, "x/other/session-2.json": false,
