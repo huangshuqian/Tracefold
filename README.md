@@ -10,7 +10,7 @@
 
 1. Download **Tracefold.html** above, or extract the source ZIP. Open the file locally in desktop Chrome or Edge. No server, account, API key or package installation is required.
 2. Explore the synthetic demo. Use the language switch at the top for English or Simplified Chinese. The model filter only lists models found in the loaded data.
-3. Select **Import logs → Choose folder**. Try [examples/demo-project](examples/demo-project) from the ZIP, or select a project folder from the locations below. Keep the main transcript and its `subagents` directory together.
+3. Select **Import logs → Choose folder**. Try [examples/demo-project](examples/demo-project) from the ZIP, or select a project folder from the locations below. Keep the main transcript and its `subagents` directory together. If you opened the HTML from the source ZIP, you can also drag the whole folder onto the page.
 4. Click the call count to inspect duplicates and coverage. Try sorting by **Subagent growth**, then click a session to see per-agent input, output, cache writes and cache reads.
 
 The two sample files produce **4,000 tokens** in the current window, including 3,200 from a subagent. Summing every row gives 4,800 because one main response was logged twice. The preceding window contains 1,000 tokens.
@@ -24,7 +24,9 @@ The two sample files produce **4,000 tokens** in the current window, including 3
 | Custom config | The `projects` folder under `CLAUDE_CONFIG_DIR` |
 | Some Windows desktop installations | `%LOCALAPPDATA%\Claude-3p\local-agent-mode-sessions` |
 
-Desktop layouts vary. Tracefold looks for compatible JSONL transcripts in nested directories and skips `audit.jsonl`. If the folder picker misses hidden directories, choose the individual project files. Standalone files may lose parent associations. Large log collections are best imported one project at a time.
+Desktop layouts vary. Tracefold looks for compatible JSONL transcripts in nested directories and skips `audit.jsonl`. If your browser restricts folder drops, use **Choose folder**. If the picker misses hidden directories, choose the individual project files. Standalone files may lose parent associations.
+
+Import large collections one project at a time. Close the import dialog to cancel. A successful import replaces the current results. If some files could not be read, review the error count in **Data checks**.
 
 ## How to read the results
 

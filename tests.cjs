@@ -17,6 +17,70 @@ const record=(n,id='a',opts={})=>JSON.stringify({type:'assistant',sessionId:'s',
 function build(...lines){
   const c=T.collector();lines.forEach(c.file('s.jsonl'));return c.finish();
 }
+function dropped(...entries){
+  return {items:entries.map(entry=>({kind:'file',getAsFileSystemHandle:async()=>entry}))};
+}
+function directory(name,...entries){
+  return {name,kind:'directory',async *values(){
+    for(const entry of entries){
+      if(entry instanceof Error)throw entry;
+      yield entry;
+    }
+  }};
+}
+test('folder drops preserve parent paths and collect all roots during drop',async()=>{
+  const opened=[],progress=[];
+  function entry(name,line){
+    return {kind:'file',name,async getFile(){
+      opened.push(name);
+      return new File([line],name);
+    }};
+  }
+  const agents=directory('subagents',entry('agent-x.JSONL',record(30,'b',{sessionId:'other'})));
+  const dir=directory('.claude',entry('AUDIT.JSONL','bad'),entry('readme.txt','bad'),
+    directory('session',entry('s.jsonl',record(10)),directory('s',agents)));
+  const transfer=dropped(dir,entry('extra.jsonl',record(5,'c')));
+  const pending=T.droppedFiles(transfer);
+  transfer.items.forEach(item=>item.getAsFileSystemHandle=()=>null);
+  const files=await pending;
+  assert.deepEqual(opened,[]);
+  const db=await T.read(files,(i,n)=>progress.push([i,n]));
+  assert.deepEqual(opened,['s.jsonl','agent-x.JSONL','extra.jsonl']);
+  assert.deepEqual(progress,[[1,3],[2,3],[3,3]]);
+  const n=T.compare(db,day,1).now;
+  assert.deepEqual([n.total,n.sub,n.sessions.length,n.agents,db.stats.orphan],[45,30,1,1,0]);
+  assert.doesNotMatch(JSON.stringify(db),/desktop|\.claude|subagents/);
+});
+test('plain file drops still work and skipped files do not inflate progress',async()=>{
+  const transfer={files:[new File(['bad'],'audit.jsonl'),...files,new File(['bad'],'extra.txt')]};
+  const pending=T.droppedFiles(transfer);
+  transfer.files.length=0;
+  const progress=[];
+  const db=await T.read(await pending,(i,n)=>progress.push([i,n]));
+  assert.deepEqual(progress,[[1,2],[2,2]]);
+  assert.equal(T.compare(db,day,14).now.total,4000);
+  const folder={kind:'file',webkitGetAsEntry:()=>({isDirectory:true})};
+  await assert.rejects(T.droppedFiles({items:[folder],files}),/Folder drop unavailable/);
+});
+test('incomplete folder scans reject and individual file errors are counted',async()=>{
+  const ok={kind:'file',webkitGetAsEntry:()=>({isFile:true}),getAsFile:()=>files[0]};
+  const bad={kind:'file',name:'bad.jsonl',async getFile(){throw Error('unreadable')}};
+  await assert.rejects(T.droppedFiles(dropped(directory('project',bad,Error('scan failed')))),/scan failed/);
+  const transfer=dropped(bad);
+  transfer.items.push(ok);
+  const db=await T.read(await T.droppedFiles(transfer));
+  assert.deepEqual([db.stats.files,db.stats.failed,db.data.length],[2,1,2]);
+});
+test('cancelled imports stop scanning and parsing',async()=>{
+  const scan=new AbortController();
+  const pending=T.droppedFiles(dropped(directory('project',{name:'log.jsonl'})),scan.signal);
+  scan.abort();
+  await assert.rejects(pending,{name:'AbortError'});
+  const parse=new AbortController();
+  let count=0;
+  await assert.rejects(T.read(files,()=>{count++;parse.abort();},parse.signal),{name:'AbortError'});
+  assert.equal(count,1);
+});
 test('baseline and deduplication with streamed files',async()=>{
   const db=await T.read(files);
   const {now:n,prev:p}=T.compare(db,day,14);

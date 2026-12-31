@@ -74,19 +74,52 @@ const Trace = (() => {
     return {file,stats,finish};
   }
 
+  const logPath = f => f.webkitRelativePath || f.name;
+  const isLog = path => /\.jsonl$/i.test(path) && !/(^|[\\/])audit\.jsonl$/i.test(path);
+
+  async function droppedFiles(transfer,signal) {
+    // The drag data store is only readable during the synchronous drop event.
+    const items=Array.from(transfer.items || []).filter(item=>item.kind==='file');
+    if(!items.length || !items[0].getAsFileSystemHandle) {
+      if(items.some(item=>item.webkitGetAsEntry?.()?.isDirectory)) throw Error('Folder drop unavailable');
+      return Array.from(transfer.files);
+    }
+    const roots=await Promise.all(items.map(item=>{
+      // A loose file needs no directory access, even when dropped alongside folders.
+      if(item.webkitGetAsEntry?.()?.isFile) return item.getAsFile();
+      return item.getAsFileSystemHandle();
+    }));
+    const files=[];
+    async function visit(entry,prefix='') {
+      signal?.throwIfAborted();
+      if(!entry) throw Error('Unavailable drop entry');
+      const path=prefix+entry.name;
+      if(entry.kind==='directory') {
+        for await(const child of entry.values()) await visit(child,path+'/');
+      } else if(isLog(entry.name)) {
+        // Open lazily so an unreadable file is counted like a picker read error.
+        files.push(entry.kind==='file' ? {webkitRelativePath:path,open:()=>entry.getFile()} : entry);
+      }
+    }
+    for(const root of roots) await visit(root);
+    return files;
+  }
+
   // One file at a time. Do not keep conversations, prompts, paths or message IDs in the result.
-  async function read(files,progress=()=>{}) {
+  async function read(input,progress=()=>{},signal) {
+    const files=Array.from(input).filter(f=>isLog(logPath(f)));
     const c=collector();
     for(let i=0;i<files.length;i++){
-      const f=files[i], path=f.webkitRelativePath || f.name;
-      if(!/\.jsonl$/i.test(path) || parts(path).at(-1).toLowerCase()==='audit.jsonl') continue;
-      const feed=c.file(path), decoder=new TextDecoder();
+      signal?.throwIfAborted();
+      const f=files[i], feed=c.file(logPath(f)), decoder=new TextDecoder();
       let carry='',skip=false;
       try {
-        const reader=f.stream().getReader();
+        const file=f.open ? await f.open() : f;
+        const reader=file.stream().getReader();
         let chunks=0;
         while(true){
           const {done,value}=await reader.read();
+          if(signal?.aborted) { await reader.cancel(); signal.throwIfAborted(); }
           const lines=(carry+decoder.decode(value,{stream:!done})).split('\n');
           carry=done?'':lines.pop();
           for(const line of lines) {
@@ -100,7 +133,7 @@ const Trace = (() => {
           }
           if(++chunks%32===0) await new Promise(r=>setTimeout(r,0));
         }
-      } catch { c.stats.failed++; }
+      } catch { signal?.throwIfAborted(); c.stats.failed++; }
       progress(i+1,files.length);
     }
     return c.finish();
@@ -178,6 +211,6 @@ const Trace = (() => {
     });
     return c.finish();
   }
-  return {collector,read,compare,demo,day,date,value};
+  return {collector,droppedFiles,read,compare,demo,day,date,value};
 })();
 if(typeof module!=='undefined') module.exports=Trace;

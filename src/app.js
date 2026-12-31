@@ -172,22 +172,33 @@ function importBox(error=''){
   <details><summary>${T('Windows 桌面版找不到日志？','Using the Windows desktop app?')}</summary>
   ${para('部分安装会把会话存在下方目录。可复制到文件夹选择框，程序会跳过 audit.jsonl。','Some installations store sessions here. Paste the path into the folder picker. Tracefold skips audit.jsonl.')}
   <code>%LOCALAPPDATA%\\Claude-3p\\local-agent-mode-sessions</code></details>
-  <div class="drop" id="drop">${icon('upload',28)}<b>${T('拖入一个或多个 .jsonl 文件','Drop .jsonl files here')}</b><div class="line">${btn('folder',T('选择目录','Choose folder'),'folder','primary')}${btn('files',T('选择文件','Choose files'),'file','outline')}</div></div>
+  <div class="drop" id="drop">${icon('upload',28)}<b>${T('拖入项目目录或 .jsonl 文件','Drop project folders or .jsonl files here')}</b><div class="line">${btn('folder',T('选择目录','Choose folder'),'folder','primary')}${btn('files',T('选择文件','Choose files'),'file','outline')}</div></div>
   ${para('浏览器可能提示“上传”。解析完全在本机完成，重新导入会替换当前数据，刷新后恢复示例。','Your browser may say “Upload”. Processing is local. Import replaces the current data. Refresh to restore the demo.')}
   <div id="progress" role="status"></div>`);
 }
-let job=0;
-async function ingest(list){
-  const files=Array.from(list).filter(f=>/\.jsonl$/i.test(f.name));
-  if(!files.length)return importBox(T('请选择包含 .jsonl 的目录或文件。','Choose .jsonl files or a folder containing them.'));
-  const id=++job;
+let job;
+async function ingest(source){
+  job?.abort();
+  job=new AbortController();
+  const {signal}=job;
   const progress=$('#progress');
-  dialog.querySelectorAll('.drop button').forEach(b=>b.disabled=true);
-  progress.textContent=T('正在解析…','Parsing…');
+  const buttons=dialog.querySelectorAll('.drop button');
+  buttons.forEach(b=>b.disabled=false);
+  progress.textContent=T('正在查找日志… 若浏览器限制拖放，可改用「选择目录」。','Looking for logs… If your browser restricts drops, try Choose folder.');
   let next;
-  try { next=await Trace.read(files,(i,n)=>{progress.textContent=`${i} / ${n}`;}); }
-  catch { if(job===id)importBox(T('读取失败，请重新选择文件。','Read failed. Select the logs again.')); return; }
-  if(job!==id || !dialog.open)return;
+  try {
+    const files=source.items ? await Trace.droppedFiles(source,signal) : source;
+    signal.throwIfAborted();
+    buttons.forEach(b=>b.disabled=true);
+    progress.textContent=T('正在解析…','Parsing…');
+    next=await Trace.read(files,(i,n)=>{progress.textContent=`${i} / ${n}`;},signal);
+  } catch {
+    if(!signal.aborted && dialog.open)importBox(T('无法读取所选内容。请检查读取权限，或用「选择目录」重试。','Could not read the selection. Check permissions or try Choose folder.'));
+    return;
+  }
+  if(signal.aborted || !dialog.open)return;
+  if(!next.stats.files)return importBox(T('未找到 .jsonl 日志（已跳过 audit.jsonl）。请用「选择目录」打开项目文件夹。','No .jsonl logs found. Tracefold skips audit.jsonl. Try Choose folder on the project folder.'));
+  if(next.stats.failed===next.stats.files)return importBox(T('所有日志均读取失败。请检查文件权限后重试。','Could not read any log files. Check file permissions and try again.'));
   if(!next.data.length)return importBox(T('未找到有效记录，请检查 assistant 消息的 timestamp 和 message.usage。','No valid assistant rows. Check timestamp and message.usage.'));
   reset(next);
   if(warnings())quality();
@@ -263,7 +274,7 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act;
   if(a.startsWith('session-'))inspect(+a.slice(8));else actions[a]?.();
 });
-dialog.addEventListener('close',()=>{if(!dialog.open){job++;dialog.innerHTML='';}});
+dialog.addEventListener('close',()=>{if(!dialog.open){job?.abort();dialog.innerHTML='';}});
 document.addEventListener('change',e=>{
   const {id,value}=e.target;
   if(id==='files'||id==='folder'){ingest(e.target.files);e.target.value='';return;}
@@ -275,6 +286,6 @@ document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{
   e.preventDefault();
   if(!dialog.open || !$('#drop'))importBox();
-  ingest(e.dataTransfer.files);
+  ingest(e.dataTransfer);
 });
 render();
