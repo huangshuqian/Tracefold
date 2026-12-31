@@ -1,0 +1,4 @@
+{"type":"assistant","timestamp":"2026-12-08T11:23:50Z","sessionId":"main-001","cwd":"/tmp/PrivateAtlas","message":{"id":"msg_0","model":"claude-sonnet-4-6","usage":{"input_tokens":100,"output_tokens":100,"cache_read_input_tokens":800}}}
+{"type":"assistant","timestamp":"2026-12-22T12:15:00Z","sessionId":"main-001","cwd":"/tmp/PrivateAtlas","message":{"id":"msg_1","content":[{"text":"PrivatePrompt"}],"model":"claude-sonnet-4-6","usage":{"input_tokens":200,"output_tokens":50,"cache_creation_input_tokens":250,"cache_read_input_tokens":300}}}
+{"type":"assistant","timestamp":"2026-12-22T12:15:00Z","sessionId":"main-001","cwd":"/tmp/PrivateAtlas","message":{"id":"msg_1","model":"claude-sonnet-4-6","usage":{"input_tokens":200,"output_tokens":50,"cache_creation_input_tokens":250,"cache_read_input_tokens":300}}}
+{"type":"user","sessionId":"main-001","toolUseResult":{"agentId":"agent001","totalTokens":3200}}

@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+node_modules/
+.env
+.env.*
+.claude/
+.codex/
+*.jsonl
+!examples/demo-project/main-001.jsonl
+!examples/demo-project/main-001/subagents/agent-agent001.jsonl
+*.log
+*.csv
+Tracefold-*.md
+*.zip
