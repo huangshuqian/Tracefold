@@ -8,7 +8,7 @@
 
 ## Desktop preview
 
-On Windows x64, open the portable `Tracefold.exe`. Choose **Connect logs**, select local sources and click **Connect and sync**. The app checks Codex, Claude Code, supported Windows Claude Desktop folders and Gemini CLI for changes every 15 seconds. Import Cursor and OpenCode exports manually. See the [desktop guide](desktop/README.md) for Windows and universal macOS builds.
+On Windows x64, open the portable `Tracefold.exe`. Choose **Connect logs**, select local sources and click **Connect and sync**. The app checks Codex, Claude Code, supported Windows Claude Desktop folders, Gemini CLI, Antigravity and Antigravity CLI for changes every 15 seconds. **All-time usage** covers all loaded records. Checking Antigravity quota online through the installed CLI is optional. Import Cursor and OpenCode exports manually. See the [desktop guide](desktop/README.md) for Windows and universal macOS builds.
 
 ## Try it in a minute
 
@@ -43,7 +43,7 @@ On Windows, replace `~` with `%USERPROFILE%`, for example `%USERPROFILE%\.codex\
 
 ## Privacy
 
-Tracefold processes selected files in the browser. The local app makes no network requests and has no analytics or persistent log database. A folder picker may say “Upload”. Refresh the page or clear the import to return to the demo.
+Tracefold processes selected files in the browser. The HTML file makes no network requests and has no analytics or persistent log database. A folder picker may say “Upload”. Refresh the page or clear the import to return to the demo.
 
 The screen can show project names and IDs. Markdown and CSV exports omit paths, prompts, project and model names, and original IDs. They retain dates, counts and usage patterns. Review them before sharing. Export covers both periods with the selected tool and model, independent of the search box and pagination.
 

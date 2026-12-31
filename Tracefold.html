@@ -395,7 +395,8 @@ const TraceFormats=(()=>{
 
   function parser(path,add,stats,claude){
     const parts=path.split(/[\\/]/).filter(Boolean);
-    const base=parts.at(-1).replace(/\.jsonl?$/i,'');
+    const base=parts.at(-1).replace(/\.(?:jsonl?|db)$/i,'');
+    const nativeDB=parts.length===2 && /\.db$/i.test(path) && ['antigravity','agy'].includes(parts[0]);
     const project=parts.at(-2)==='chats'?parts.at(-3):parts.at(-2);
     const readCodex=codex(base,add,stats),readGemini=gemini(base,project,add);
     const readCsv=/\.csv$/i.test(path)?cursor(add,stats):null;
@@ -405,6 +406,13 @@ const TraceFormats=(()=>{
       let r;
       try{r=JSON.parse(line);}catch{stats.invalid++;return;}
       if(!r||typeof r!=='object')return;
+      if(nativeDB){
+        if(!Array.isArray(r.a)||r.a.length!==4){stats.invalid++;return;}
+        const tool=parts[0]==='agy'?'Antigravity CLI':'Antigravity';
+        const key=clean(r.id);
+        if(!key)stats.weak++;
+        return add({tool,sid:base,model:r.model,key,timestamp:r.timestamp,a:r.a,checkpoint:r.checkpoint===true});
+      }
       if(r.payload && ['session_meta','turn_context','event_msg','token_usage_record','token_count'].includes(r.type))return readCodex(r);
       if(Array.isArray(r.messages)&&clean(r.info?.id))return opencode(r,add,stats);
       if(r.type==='gemini'||r.projectHash||r.$set||Array.isArray(r.messages)||(!r.type&&r.sessionId))return readGemini(r);
@@ -436,7 +444,7 @@ const Trace = (() => {
     const responses=new Map(),snapshots=[];
     const stats={files:0,invalid:0,missing:0,weak:0,conflicts:0,duplicates:0,orphan:0,failed:0};
     let serial=0;
-    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0,counter}){
+    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0,counter,checkpoint=false}){
       const d=typeof timestamp==='number' && Number.isSafeInteger(timestamp)?Math.floor(timestamp/DAY):
         typeof timestamp==='string' && /^\d{4}-\d\d-\d\dT/.test(timestamp)?day(timestamp):NaN;
       if(!Number.isFinite(d)||d<firstDay||d>lastDay||
@@ -447,6 +455,7 @@ const Trace = (() => {
       if(project && (!agent||!names.has(group)))names.set(group,project);
       const index=key?tool+'\0'+key:++serial;
       const rec={tool,d,sid,agent,a,model:id(model)||'unknown',root,raw:a.slice(),copies:1,priority};
+      if(checkpoint)rec.checkpoint=true;
       if(tool==='Codex' && counter!==undefined){
         // Limits snapshots can use a different cumulative counter from the response.
         // Keep distinct response IDs even when both counters and token counts coincide.

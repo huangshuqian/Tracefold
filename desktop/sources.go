@@ -41,10 +41,12 @@ func newDesktop() *Desktop {
 		return filepath.Join(home, defaultDir)
 	}
 	roots := map[string]string{
-		"codex":   filepath.Join(config("CODEX_HOME", ".codex"), "sessions"),
-		"archive": filepath.Join(config("CODEX_HOME", ".codex"), "archived_sessions"),
-		"claude":  filepath.Join(config("CLAUDE_CONFIG_DIR", ".claude"), "projects"),
-		"gemini":  filepath.Join(config("GEMINI_CLI_HOME", "."), ".gemini", "tmp"),
+		"antigravity": filepath.Join(home, ".gemini", "antigravity", "conversations"),
+		"agy":         filepath.Join(home, ".gemini", "antigravity-cli", "conversations"),
+		"codex":       filepath.Join(config("CODEX_HOME", ".codex"), "sessions"),
+		"archive":     filepath.Join(config("CODEX_HOME", ".codex"), "archived_sessions"),
+		"claude":      filepath.Join(config("CLAUDE_CONFIG_DIR", ".claude"), "projects"),
+		"gemini":      filepath.Join(config("GEMINI_CLI_HOME", "."), ".gemini", "tmp"),
 	}
 	if local := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(local) {
 		roots["desktop"] = filepath.Join(local, "Claude-3p", "local-agent-mode-sessions")
@@ -90,6 +92,8 @@ func matches(key, path string) bool {
 	jsonl := strings.HasSuffix(name, ".jsonl")
 	key, _, _ = strings.Cut(key, "-")
 	switch key {
+	case "antigravity", "agy":
+		return strings.HasSuffix(name, ".db")
 	case "codex", "archive":
 		return jsonl && strings.HasPrefix(name, "rollout-")
 	case "claude", "desktop":
@@ -129,6 +133,9 @@ func (d *Desktop) Scan(keys []string) (ScanResult, error) {
 				return nil
 			}
 			if entry.IsDir() {
+				if path != root && (key == "antigravity" || key == "agy") {
+					return filepath.SkipDir
+				}
 				if entry.Name() == ".git" || entry.Name() == "node_modules" {
 					return filepath.SkipDir
 				}
@@ -150,6 +157,14 @@ func (d *Desktop) Scan(keys []string) (ScanResult, error) {
 			token := fmt.Sprintf("%d-%d", d.generation, len(files))
 			files[token] = logFile{root, rel}
 			version := strconv.FormatInt(stat.Size(), 10) + "-" + strconv.FormatInt(stat.ModTime().UnixNano(), 10)
+			if key == "antigravity" || key == "agy" {
+				if wal, err := os.Lstat(path + "-wal"); err == nil {
+					version += fmt.Sprintf("-%d-%d", wal.Size(), wal.ModTime().UnixNano())
+				} else if !os.IsNotExist(err) {
+					result.Failed++
+					return nil
+				}
+			}
 			result.Files = append(result.Files, Entry{token, key + "/" + filepath.ToSlash(rel), version})
 			return nil
 		})
@@ -178,6 +193,13 @@ func (d *Desktop) Usage(token string) (string, error) {
 		return "", errors.New("log unavailable")
 	}
 	defer f.Close()
+	if strings.EqualFold(filepath.Ext(ref.relative), ".db") {
+		text, err := antigravityUsage(filepath.Join(ref.root, ref.relative))
+		if err != nil {
+			return "", errors.New("cannot read Antigravity usage")
+		}
+		return text, nil
+	}
 	return usageOnly(f, strings.EqualFold(filepath.Ext(ref.relative), ".json"))
 }
 

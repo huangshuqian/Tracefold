@@ -18,4 +18,8 @@
 .sourceList input{accent-color:var(--violet);height:16px;width:16px}
 [data-act=customFolder]{color:#5348cc;margin-bottom:10px}
 #connection{margin:10px 0;color:#8e500e;line-height:1.6}
+#limits{margin-top:12px;color:#56617a;line-height:1.6}
+#limits dd{text-align:right}
+#native .line{flex-shrink:0}
+[data-history]+small{white-space:nowrap}
 @media(max-width:1000px){#native .line{gap:10px}.liveState{font-size:12px}}

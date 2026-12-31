@@ -156,7 +156,8 @@ const TraceFormats=(()=>{
 
   function parser(path,add,stats,claude){
     const parts=path.split(/[\\/]/).filter(Boolean);
-    const base=parts.at(-1).replace(/\.jsonl?$/i,'');
+    const base=parts.at(-1).replace(/\.(?:jsonl?|db)$/i,'');
+    const nativeDB=parts.length===2 && /\.db$/i.test(path) && ['antigravity','agy'].includes(parts[0]);
     const project=parts.at(-2)==='chats'?parts.at(-3):parts.at(-2);
     const readCodex=codex(base,add,stats),readGemini=gemini(base,project,add);
     const readCsv=/\.csv$/i.test(path)?cursor(add,stats):null;
@@ -166,6 +167,13 @@ const TraceFormats=(()=>{
       let r;
       try{r=JSON.parse(line);}catch{stats.invalid++;return;}
       if(!r||typeof r!=='object')return;
+      if(nativeDB){
+        if(!Array.isArray(r.a)||r.a.length!==4){stats.invalid++;return;}
+        const tool=parts[0]==='agy'?'Antigravity CLI':'Antigravity';
+        const key=clean(r.id);
+        if(!key)stats.weak++;
+        return add({tool,sid:base,model:r.model,key,timestamp:r.timestamp,a:r.a,checkpoint:r.checkpoint===true});
+      }
       if(r.payload && ['session_meta','turn_context','event_msg','token_usage_record','token_count'].includes(r.type))return readCodex(r);
       if(Array.isArray(r.messages)&&clean(r.info?.id))return opencode(r,add,stats);
       if(r.type==='gemini'||r.projectHash||r.$set||Array.isArray(r.messages)||(!r.type&&r.sessionId))return readGemini(r);

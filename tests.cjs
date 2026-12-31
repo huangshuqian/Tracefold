@@ -5,6 +5,25 @@ const T=require('./src/core.js');
 const day=T.day('2026-12-22');
 const example=path=>new File([readFileSync('examples/demo-project/'+path)],path);
 const files=[example('main-001.jsonl'),example('main-001/subagents/agent-agent001.jsonl')];
+test('native Antigravity usage merges copied responses, retaining checkpoints and distinct tools',()=>{
+  const c=T.collector();
+  const row={timestamp:day*86400000,model:'Gemini',id:'abc',a:[100,20,3,50]};
+  const feed=c.file('antigravity/example.db');
+  feed(JSON.stringify(row));
+  feed(JSON.stringify({...row,id:'compact',checkpoint:true,a:[1,2,0,1]}));
+  c.file('antigravity/copy.db')(JSON.stringify(row));
+  c.file('agy/example.db')(JSON.stringify(row));
+  feed(JSON.stringify({...row,a:[3,1]}));
+  const db=c.finish();
+  assert.equal(db.stats.invalid,1);
+  assert.equal(db.stats.duplicates,1);
+  assert.equal(db.data.filter(r=>r.checkpoint).length,1);
+  assert.deepEqual(db.tools,['Antigravity','Antigravity CLI']);
+  assert.equal(T.compare(db,day,1,0,'','Antigravity').now.total,177);
+  assert.equal(T.compare(db,day,1,4,'','Antigravity CLI').now.total,50);
+  assert.equal(T.compare(db,day,1).now.total,350);
+  assert.equal(T.compare(db,day,1).now.sessions.length,2);
+});
 test('a desktop folder skips audit files and reads nested project logs',async()=>{
   const f=new File([record(100)],'s.jsonl');
   Object.defineProperty(f,'webkitRelativePath',{value:'local-agent-mode-sessions/example/.claude/projects/session/s.jsonl'});

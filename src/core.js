@@ -18,7 +18,7 @@ const Trace = (() => {
     const responses=new Map(),snapshots=[];
     const stats={files:0,invalid:0,missing:0,weak:0,conflicts:0,duplicates:0,orphan:0,failed:0};
     let serial=0;
-    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0,counter}){
+    function add({tool,sid,agent='',project,model,timestamp,a,key,root='',priority=0,counter,checkpoint=false}){
       const d=typeof timestamp==='number' && Number.isSafeInteger(timestamp)?Math.floor(timestamp/DAY):
         typeof timestamp==='string' && /^\d{4}-\d\d-\d\dT/.test(timestamp)?day(timestamp):NaN;
       if(!Number.isFinite(d)||d<firstDay||d>lastDay||
@@ -29,6 +29,7 @@ const Trace = (() => {
       if(project && (!agent||!names.has(group)))names.set(group,project);
       const index=key?tool+'\0'+key:++serial;
       const rec={tool,d,sid,agent,a,model:id(model)||'unknown',root,raw:a.slice(),copies:1,priority};
+      if(checkpoint)rec.checkpoint=true;
       if(tool==='Codex' && counter!==undefined){
         // Limits snapshots can use a different cumulative counter from the response.
         // Keep distinct response IDs even when both counters and token counts coincide.

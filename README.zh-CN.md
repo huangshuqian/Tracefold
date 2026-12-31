@@ -8,7 +8,7 @@
 
 ## 桌面预览版
 
-Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接本机日志**，勾选来源，再点 **连接并更新**。客户端每 15 秒检查一次变化。Codex、Claude Code、部分 Windows 版 Claude 和 Gemini CLI 支持自动更新。Cursor、OpenCode 可手动导入。详见[桌面版使用与构建说明](desktop/README.md)，包括 macOS 通用应用的构建方式。
+Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接本机日志**，勾选来源，再点 **连接并更新**。客户端每 15 秒检查一次变化。Codex、Claude Code、部分 Windows 版 Claude、Gemini CLI、Antigravity 桌面版和 Antigravity CLI 支持自动更新。点 **累计用量** 可查看全部已连接记录。Antigravity 账号额度仅在点击查询时通过本机 CLI 联网读取。Cursor、OpenCode 可手动导入。详见[桌面版使用与构建说明](desktop/README.md)，包括 macOS 通用应用的构建方式。
 
 ## 第一次使用
 
@@ -43,7 +43,7 @@ Windows 可将 `~` 替换为 `%USERPROFILE%`，例如 `%USERPROFILE%\.codex\sess
 
 ## 隐私与分享
 
-单文件应用在本机运行，没有网络请求、埋点或持久化日志库。浏览器选择目录时可能显示「上传」。刷新页面或清除数据可恢复示例。
+网页版在本机运行，没有网络请求、埋点或持久化日志库。浏览器选择目录时可能显示「上传」。刷新页面或清除数据可恢复示例。
 
 页面会显示项目名和 ID，截屏前请检查。Markdown 和 CSV 报告排除对话、路径、项目名、模型名和原始 ID，保留日期、用量和调用次数。导出包含当前日期、工具和模型筛选下的两期数据，不受搜索和分页影响。分享前请复核内容，切勿在公开 Issue 中附上真实日志。
 

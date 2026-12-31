@@ -6,16 +6,16 @@ window.addEventListener('load',()=>{
     bar.textContent=T('本机连接不可用，仍可手动导入日志。','Local connection unavailable. You can still import files.');
     return;
   }
-  const labels={codex:'Codex',archive:'Codex',claude:'Claude Code',desktop:'Claude Desktop',gemini:'Gemini CLI'};
+  const labels={codex:'Codex',archive:'Codex',claude:'Claude Code',desktop:'Claude Desktop',gemini:'Gemini CLI',antigravity:'Antigravity',agy:'Antigravity CLI'};
   let active=[],cache=new Map(),last=null,problem='',busy=false,epoch=0,custom=null;
   const showTime=()=>last?.toLocaleTimeString(en?'en-US':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   function update(){
     const connected=active.length>0;
     const state=busy?T('正在读取日志…','Reading logs…'):problem||
       (connected?T(`已连接 · ${cache.size} 个文件 · ${showTime()} 更新`,`Connected · ${cache.size} files · Updated ${showTime()}`)
-        :T('自动检测 Codex、Claude 和 Gemini CLI 的日志目录','Find local Codex, Claude and Gemini CLI logs'));
+        :T('自动检测 Codex、Claude、Gemini CLI 和 Antigravity 日志','Find Codex, Claude, Gemini CLI and Antigravity logs'));
     bar.innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>
-      <div class="line">${connected?btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
+      <div class="line">${connected?btn('history',T('累计用量','All-time usage'),'','bare')+btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
       ${btn('sources',connected?T('管理来源','Manage sources'):T('连接本机日志','Connect logs'),'folder','outline')}</div>`;
     bar.querySelectorAll('button').forEach(b=>b.disabled=busy);
   }
@@ -34,7 +34,7 @@ window.addEventListener('load',()=>{
       <div class="sourceList">${options.map(([k,v])=>choice(k,k==='archive'?'Codex · '+T('归档','Archive'):v,found[k],found[k]&&active.includes(k))).join('')}
       <div id="custom">${custom?choice(custom.key,custom.name,true,active.includes(custom.key)):''}</div></div>
       ${btn('customFolder',T('选择其他日志目录','Choose another log folder'),'folder','bare')}
-      ${para('支持 Codex、Claude 和 Gemini CLI 日志。Cursor CSV 和 OpenCode JSON 请使用「导入日志」。','Works with Codex, Claude and Gemini CLI logs. Use Import logs for Cursor CSV and OpenCode JSON.')}
+      ${para('Antigravity 两端分别读取本机数据库。Cursor CSV 和 OpenCode JSON 请使用「导入日志」。','Antigravity sources use local databases. Use Import logs for Cursor CSV and OpenCode JSON.')}
       <div id="connection" role="status"></div>
       <div class="line">${btn('close',T('取消','Cancel'),'','outline')}${btn('connectLogs',T('连接并更新','Connect and sync'),'check','primary')}</div>`);
     const panel=$('#connection');
@@ -115,6 +115,49 @@ window.addEventListener('load',()=>{
       if(epoch===current){busy=false;if(panel?.isConnected)lock(false);update();}
     }
   }
+  function history(){
+    const groups=db.tools.map(name=>{
+      const rows=db.data.filter(r=>r.tool===name);
+      let first=Infinity,last=-Infinity,total=0,duplicates=0,compressed=0,checks=0;
+      for(const r of rows){
+        first=Math.min(first,r.d);last=Math.max(last,r.d);
+        total+=Trace.value(r.a,0);duplicates+=r.copies-1;
+        if(r.checkpoint){compressed+=Trace.value(r.a,0);checks++;}
+      }
+      return {name,first,last,total,duplicates,compressed,checks,calls:rows.length};
+    });
+    const agy=active.some(k=>k==='agy'||k==='antigravity');
+    const headers=[T('工具 / 日期 (UTC)','Tool / Dates (UTC)'),T('调用','Calls'),T('已去重行数','Rows merged'),T('其中压缩 Token','Checkpoint tokens'),T('累计 Token','Total tokens')];
+    openBox(T('累计用量','All-time usage'),`
+      ${para('按已读入的全部记录统计，包含缓存。点击工具名查看它最后有记录的 14 天。','Includes all loaded records and cache tokens. Select a tool to see the 14 days ending on its last record.')}
+      ${db.stats.failed?para('部分文件读取失败，合计可能偏低。','Some files could not be read. Totals may be low.'):''}
+      <div class="scroll"><table class="models"><thead><tr>${headers.map(s=>`<th>${s}</th>`).join('')}</tr></thead>
+      <tbody>${groups.map((g,i)=>`<tr><td><button type="button" class="bare" data-history="${i}">${esc(g.name)}</button>
+        <small>${Trace.date(g.first)} – ${Trace.date(g.last)}</small></td>
+        <td>${num(g.calls)}</td><td>${num(g.duplicates)}</td><td>${g.checks?num(g.compressed)+`<small>${num(g.checks)} ${T('次','calls')}</small>`:'—'}</td><td><b>${num(g.total)}</b></td></tr>`).join('')}</tbody></table></div>
+      ${agy?para('Antigravity 桌面版和 CLI 各自按响应 ID 去重。上下文压缩计入合计，思考 Token 已包含在输出中。用量不能直接换算成账号额度。','Antigravity and its CLI deduplicate by response ID within each source. Totals include checkpoints. Output includes thinking. Token counts do not measure account quota.')+
+        btn('limits',T('联网查 Antigravity 额度','Check Antigravity quota online'),'','outline')+
+        `<div id="limits" role="status">${para('点击后调用本机已登录的 agy usage --json 查询当前 CLI 账号，不发送日志。','Uses the signed-in CLI account via agy usage --json on request. No logs are sent.')}</div>`:''}`,true);
+    dialog.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{
+      const g=groups[+b.dataset.history];
+      tool=g.name;end=g.last;span=14;metric=page=0;model=query='';dialog.close();render();
+    });
+  }
+  async function limits(){
+    const box=$('#limits'),button=dialog.querySelector('[data-act=limits]');
+    button.disabled=true;
+    box.textContent=T('正在查询当前 CLI 账号…','Checking current CLI account…');
+    try{
+      const rows=await host.AntigravityLimits();
+      const windowLabel=w=>w==='weekly'?T('每周','Weekly'):w==='5h'?T('5 小时','5 hours'):esc(w);
+      box.innerHTML=kv(rows.map(r=>{
+        const date=Date.parse(r.Reset);
+        const when=Number.isFinite(date)?T(' · 重置于 ',' · Resets ')+new Date(date).toLocaleString(en?'en-US':'zh-CN'):'';
+        return [esc(r.Group)+' · '+windowLabel(r.Window),r.Disabled?T('未启用','Disabled'):T('剩余 ','Remaining ')+pct(r.Remaining,1)+when];
+      }))+para('当前 CLI 账号的额度，重置时间按本机时区显示。','Current CLI account. Reset times use your local time zone.');
+    }catch{box.textContent=T('查询失败，请检查网络、agy 安装位置和登录状态。','Could not check quota. Verify your connection, agy installation and sign-in.');}
+    finally{button.disabled=false;}
+  }
   async function save(csv,body){
     const box=dialog.querySelector('.body');
     try{
@@ -124,7 +167,7 @@ window.addEventListener('load',()=>{
       if(box.isConnected&&!box.querySelector('.error'))box.insertAdjacentHTML('beforeend',`<p role="alert" class="error">${T('请检查保存位置和文件扩展名后重试。','Check the location and extension, then try saving again.')}</p>`);
     }
   }
-  Object.assign(actions,{sources,connectLogs:()=>sync(selected(),$('#connection')),
+  Object.assign(actions,{sources,history,limits,connectLogs:()=>sync(selected(),$('#connection')),
     refreshLogs:()=>sync(active,null,true),pauseLogs:disconnect});
   desktopClient={update,disconnect,save};
   update();
