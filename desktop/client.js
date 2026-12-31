@@ -8,6 +8,7 @@ window.addEventListener('load',()=>{
   }
   const labels={codex:'Codex',archive:'Codex',claude:'Claude Code',desktop:'Claude Desktop',gemini:'Gemini CLI',antigravity:'Antigravity',agy:'Antigravity CLI'};
   let active=[],cache=new Map(),last=null,problem='',busy=false,epoch=0,custom=null;
+  const analysis=analysisPanel(host,()=>active);
   const showTime=()=>last?.toLocaleTimeString(en?'en-US':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   function update(){
     const connected=active.length>0;
@@ -15,11 +16,12 @@ window.addEventListener('load',()=>{
       (connected?T(`已连接 · ${cache.size} 个文件 · ${showTime()} 更新`,`Connected · ${cache.size} files · Updated ${showTime()}`)
         :T('自动检测 Codex、Claude、Gemini CLI 和 Antigravity 日志','Find Codex, Claude, Gemini CLI and Antigravity logs'));
     bar.innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>
-      <div class="line">${connected?btn('history',T('累计用量','All-time usage'),'','bare')+btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
+      <div class="line">${btn('analyze',T('项目与 Skill 分析','Projects & skills'),'layers','outline')}${connected?btn('history',T('累计用量','All-time usage'),'','bare')+btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
       ${btn('sources',connected?T('管理来源','Manage sources'):T('连接本机日志','Connect logs'),'folder','outline')}</div>`;
     bar.querySelectorAll('button').forEach(b=>b.disabled=busy);
   }
   function disconnect(){
+    analysis.clear();
     epoch++;active=[];cache.clear();last=null;problem='';busy=false;update();
   }
   const selected=()=>[...dialog.querySelectorAll('[name=source]:checked')].map(el=>el.value);
@@ -167,7 +169,7 @@ window.addEventListener('load',()=>{
       if(box.isConnected&&!box.querySelector('.error'))box.insertAdjacentHTML('beforeend',`<p role="alert" class="error">${T('请检查保存位置和文件扩展名后重试。','Check the location and extension, then try saving again.')}</p>`);
     }
   }
-  Object.assign(actions,{sources,history,limits,connectLogs:()=>sync(selected(),$('#connection')),
+  Object.assign(actions,{sources,history,limits,analyze:analysis.open,connectLogs:()=>sync(selected(),$('#connection')),
     refreshLogs:()=>sync(active,null,true),pauseLogs:disconnect});
   desktopClient={update,disconnect,save};
   update();

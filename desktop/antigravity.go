@@ -128,7 +128,7 @@ func modelNames(tx *sql.Tx) (map[string]string, map[uint64]string, error) {
 	return names, byEnum, rows.Err()
 }
 
-func antigravityUsage(path string) (string, error) {
+func openSnapshot(path string) (*sql.DB, error) {
 	// Closed WAL databases may have no sidecars. Avoid creating them. With
 	// an active WAL, read a SQLite snapshot including its committed frames.
 	files := map[string]bool{}
@@ -138,18 +138,26 @@ func antigravityUsage(path string) (string, error) {
 			continue
 		}
 		if err != nil || !info.Mode().IsRegular() {
-			return "", errFormat
+			return nil, errFormat
 		}
 		files[suffix] = true
 	}
 	if files["-journal"] || files["-wal"] && !files["-shm"] {
-		return "", errFormat
+		return nil, errFormat
 	}
 	uri := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(path), "/"), RawQuery: "mode=ro"}
 	if !files["-wal"] {
 		uri.RawQuery += "&immutable=1"
 	}
 	db, err := sql.Open("sqlite", uri.String())
+	if err != nil {
+		return nil, err
+	}
+	return db, nil
+}
+
+func antigravityUsage(path string) (string, error) {
+	db, err := openSnapshot(path)
 	if err != nil {
 		return "", err
 	}

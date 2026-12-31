@@ -13,6 +13,16 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 
 自动更新查找 Codex 的 `sessions` 和 `archived_sessions`、Claude Code 的 `projects`、部分 Windows 桌面版 Claude 的嵌套记录以及 Gemini CLI 的 `chats`。自选目录只查找 JSONL 和 Gemini 的 `session-*.json`，不跟随目录内的符号链接。源文件仍含私人信息，请勿分享。系统 WebView 可能保留常规浏览器缓存。
 
+### 项目与 Skill 分析
+
+连接 Codex、所选归档或 Antigravity 桌面版和 CLI 后，点 **项目与 Skill 分析**。它单独读取一次本机快照。关闭后重开可更新。日期按本地时区逐步筛选，含首尾两天。默认从最新一步回看 30 天，也可选全部历史。原总览、累计和报告继续使用原有口径。
+
+- **项目分析** 按未缓存输入加输出排序。推理是输出的子项。单击项目查看会话，再点会话进入单步曲线。**目录规则** 可把完整路径设为相同别名，或排除目录及其子目录。停止同步后规则清空。
+- **会话追踪** 按各自的日志线程编号，保留窗口外的步号偏移。Codex 从 `session_meta.cwd` 取目录，只统计 `token_usage_record`，按线程与响应 ID 去重。调用前记录的工具请求归到该次模型响应。Antigravity 从 `conversation_summaries.db` 关联工作区，单一工作区优先，否则使用项目 ID 或标记未识别。只统计各自 `brain/*/.system_generated/logs/transcript.jsonl` 的 `PLANNER_RESPONSE`。压缩只标记边界。缺少轨迹的数据库不会补入。原总览用 UTC 和数据库步骤，包含压缩且会去除复制响应，因此两个视图的总数可能不同。
+- **Skill 体检** 识别常见读文件命令和工具中的 `skills/<目录>/SKILL.md`。按路径区分副本，记录读取尝试。工具封装、动态路径、失败的命令或脚本示例可能造成漏计或误判。目录体积使用当前安装的清单，不还原历史版本。仅扫描用户与工作区的 Skill 安装目录、Codex 插件缓存和 Antigravity 配置及内置目录。安装路径和项目路径会显示在本机界面，请勿分享真实截图。
+- 点击 Skill 核对每一次的步号、下一步未缓存输入减本步的差值、后续至压缩或结束的步均用量。窗口边界截断统计。同一步多个加载共享一次变化，后续区间可能重叠。描述至少 180 字符且无读取、同会话重复读取、至少 3 次可比较且平均增加至少 1,000、或正文估计至少 1,500 Token 且至少两次并过半或恰好一半在 3 步内结束，会触发相应提示。这些阈值用于人工复查。
+- **改前 / 改后** 使用两组独立本地日期，展示项目或 Skill 变化。工作量、缓存和模型的变化也会影响结果。读取后的差值无法证明因果或实际账单金额。
+
 ### Antigravity 桌面版与 CLI
 
 在 **连接本机日志** 中分别勾选 **Antigravity** 和 **Antigravity CLI**。客户端只读打开用户主目录下 `.gemini/antigravity/conversations/*.db` 和 `.gemini/antigravity-cli/conversations/*.db`。自选目录和网页版不解析这些数据库。
@@ -29,6 +39,14 @@ The client checks for changes every 15 seconds while the dashboard is idle. It d
 
 The native reader passes usage and attribution fields to the shared JavaScript parser. The live cache is held in memory. The system WebView may keep its usual browser cache. Closing the app ends monitoring. Source selections do not persist across launches.
 
+### Projects & skills
+
+Connect Codex (including selected archives), Antigravity or Antigravity CLI, then open **Projects & skills**. Reopen to refresh this snapshot. Dates include both endpoints in local time and apply per response. The default covers 30 days through the latest step. The existing UTC overview and exports stay independent.
+
+Projects rank by uncached input plus output. Reasoning is part of output. Use **Folder rules** to merge paths by alias or exclude subtrees until you disconnect. Select a project, then a session, to inspect the curve. Codex uses session cwd and detailed usage records deduplicated by thread and response. Antigravity joins workspace summaries to transcript planner responses. Checkpoints mark boundaries. Databases without transcripts are omitted. The overview counts checkpoint generation and deduplicates copied responses separately.
+
+**Skill review** infers read attempts from common tool and shell calls, including relative paths. Wrappers, failed commands and code examples can cause misses or false positives. Manifest sizes come from current local installation folders, including workspace skills, plugins and built-ins. Paths are visible locally. The next step's uncached input minus the current step's input is an estimate. Concurrent reads share that delta. Means are clipped at compaction, log end or the window boundary. Intervals can overlap. Review individual events before acting on suggestions. **Before / after** compares two independently chosen periods. Changes in task mix, caching and models affect the results.
+
 ### Antigravity desktop and CLI
 
 Select **Antigravity** and **Antigravity CLI** separately in **Connect logs**. The native reader opens `~/.gemini/antigravity/conversations/*.db` and `~/.gemini/antigravity-cli/conversations/*.db` read-only. Custom folders and the web app do not import these databases.
@@ -44,7 +62,7 @@ Log analysis runs locally. Only **Check Antigravity quota online** runs the inst
 Run from the repository root with Node.js 24 and Go 1.26 or later. The first build downloads the Go dependencies. On macOS, install Xcode Command Line Tools. The macOS build combines Apple silicon and Intel binaries, signs the app locally with an ad hoc signature and packages it as a ZIP. This preview has not been tested on a Mac or signed and notarized for distribution.
 
 ```sh
-node --test tests.cjs
+node --test tests.cjs desktop/insights.test.cjs
 node desktop/build.mjs
 cd desktop
 go test -tags production ./...

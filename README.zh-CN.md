@@ -10,6 +10,8 @@
 
 Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接本机日志**，勾选来源，再点 **连接并更新**。客户端每 15 秒检查一次变化。Codex、Claude Code、部分 Windows 版 Claude、Gemini CLI、Antigravity 桌面版和 Antigravity CLI 支持自动更新。点 **累计用量** 可查看全部已连接记录。Antigravity 账号额度仅在点击查询时通过本机 CLI 联网读取。Cursor、OpenCode 可手动导入。详见[桌面版使用与构建说明](desktop/README.md)，包括 macOS 通用应用的构建方式。
 
+在桌面端连接 Codex 或 Antigravity 后，打开 **项目与 Skill 分析**。按本地日期切换项目和 Agent，查看逐步消耗、Skill 读取记录、优化建议与改前改后变化。增量为日志估算。原总览仍使用 UTC。
+
 ## 第一次使用
 
 1. 要使用多工具版，请解压[源码包](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)，用桌面版 Edge 或 Chrome 打开其中的 **Tracefold.html**。v0.1.0 发布附件仅支持 Claude Code。无需安装、登录或填写 API Key。

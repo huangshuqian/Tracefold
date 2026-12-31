@@ -8,6 +8,8 @@
 
 ## Desktop preview
 
+The desktop **Projects & skills** panel traces local Codex and Antigravity usage by project, session and step. Inspect skill reads, review estimates and compare independent local-date windows. The overview keeps its UTC accounting.
+
 On Windows x64, open the portable `Tracefold.exe`. Choose **Connect logs**, select local sources and click **Connect and sync**. The app checks Codex, Claude Code, supported Windows Claude Desktop folders, Gemini CLI, Antigravity and Antigravity CLI for changes every 15 seconds. **All-time usage** covers all loaded records. Checking Antigravity quota online through the installed CLI is optional. Import Cursor and OpenCode exports manually. See the [desktop guide](desktop/README.md) for Windows and universal macOS builds.
 
 ## Try it in a minute
