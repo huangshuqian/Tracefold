@@ -2,43 +2,46 @@
 
 [English](README.md) · [下载单文件应用](https://github.com/huangshuqian/Tracefold/releases/latest/download/Tracefold.html) · [下载源码和样例](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)
 
-**查清 Claude Code 的 Token 用在了哪里。** 选择本地项目目录，比较两期主会话和子代理的用量，核对重复计数，导出不含对话内容的复盘报告。
+**看清不同编程工具和模型用了多少 Token。** 在一个离线页面汇总 Codex、Claude Code、Gemini CLI、Cursor 和 OpenCode 的用量，比较两期变化，查看子代理明细，导出脱敏报告。
 
 ![使用合成日志展示的用量趋势、子代理占比和会话明细](preview.png)
 
 ## 第一次使用
 
-1. 下载上方的 **Tracefold.html**，用桌面版 Edge 或 Chrome 双击打开。无需安装、登录或填写 API Key。
-2. 初次打开是合成数据，只有三个示例模型。导入后，模型列表根据日志生成。右上角可切换中英文。
-3. 点击 **导入日志 → 选择目录**，选择含主文件和子代理目录的项目文件夹。想先试用，可以解压源码包，选择 [examples/demo-project](examples/demo-project)。使用源码包中的 HTML 时，也可以把整个文件夹拖到页面上。
-4. 点开调用次数检查重复记录与覆盖天数。按「子代理增量」排序，再点会话查看每个代理的输入、输出、缓存写入和缓存读取。
+1. 要使用多工具版，请解压[源码包](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)，用桌面版 Edge 或 Chrome 打开其中的 **Tracefold.html**。v0.1.0 发布附件仅支持 Claude Code。无需安装、登录或填写 API Key。
+2. 初次打开是合成数据。点 **模型用量** 比较各工具和模型的本期、上期用量，点模型名查看对应会话。这个窗口始终展示所选日期范围和指标下的全部工具和模型。右上角可以切换语言。
+3. 点击 **导入日志**，按工具查看文件位置，或直接拖入多个目录和文件。导入后，工具和模型列表由记录生成。选择「全部工具」再选模型可汇总多个工具里同名的模型。
+4. 下一次导入默认替换结果。勾选 **保留当前结果，追加其他工具** 可分次加载不同工具。同一工具的多个文件请一次选齐。关闭导入窗口可取消操作。
+5. 点开调用次数核对重复记录与覆盖天数。按「子代理增量」排序，再点会话查看每个代理的输入、输出、缓存写入和缓存读取。
 
-样例本期逐行相加是 4,800，合并一条重复记录后是 **4,000**，其中子代理占 3,200。上期是 1,000。
+**试用样例**　将整个 [examples](examples) 文件夹拖入页面，本期逐行相加为 8,900，去重后 **7,000**，子代理占 3,400，上期为 1,000。仅导入 [demo-project](examples/demo-project) 时本期为 4,000，子代理占 80%。
 
 ## 在哪里找日志
 
-| 使用环境 | 可尝试的目录 |
+| 工具 | 支持的本地文件 |
 | --- | --- |
-| Windows 命令行 | `%USERPROFILE%\.claude\projects` |
-| macOS 或 Linux 命令行 | `~/.claude/projects` |
-| 自定义配置目录 | `CLAUDE_CONFIG_DIR` 下的 `projects` |
-| 部分 Windows 桌面版 | `%LOCALAPPDATA%\Claude-3p\local-agent-mode-sessions` |
+| Codex | `~/.codex/sessions` 或 `CODEX_HOME` 下的 `sessions`、`archived_sessions`，选择 rollout JSONL |
+| Claude Code | `~/.claude/projects` 或 `CLAUDE_CONFIG_DIR` 下的 `projects`，保留 `subagents` 目录。部分 Windows 桌面版可尝试 `%LOCALAPPDATA%\Claude-3p\local-agent-mode-sessions` |
+| [Gemini CLI](https://geminicli.com/docs/cli/session-management/) | `~/.gemini/tmp/<项目>/chats` 中带用量的会话 JSON 或 JSONL |
+| [Cursor](https://cursor.com/dashboard?tab=usage) | 从 Usage 页面导出英文表头的 CSV，需日期、模型、输入、输出和缓存明细。只有金额的报表无法统计 |
+| [OpenCode](https://opencode.ai/docs/cli/commands) | 用 `opencode session export ID > session.json` 导出会话，旧版可用 `opencode export ID > session.json`。用实际会话 ID 替换 ID。请导入 JSON 文件，数据库文件暂不支持 |
 
-Windows 用户可将路径粘贴至文件夹选择窗口的地址栏。桌面版的目录和格式可能随版本变化。应用会查找所选目录下兼容的 JSONL 文件，跳过 `audit.jsonl`。
-
-若浏览器限制拖放，请改用 **选择目录**。若浏览器遗漏隐藏目录，可单独选择文件，但可能无法关联父会话。大型目录建议按项目分批查看。关闭导入窗口可取消操作，成功导入后才会替换当前结果。部分文件读取失败时，请在「数据核对」中检查失败数量。
+Windows 可将 `~` 替换为 `%USERPROFILE%`，例如 `%USERPROFILE%\.codex\sessions`。请只选择日志目录或导出文件。若浏览器限制拖放，请改用 **选择目录**。若遗漏隐藏目录，可单独选择文件，但可能无法关联父会话。部分文件读取失败时，请在「数据核对」中检查失败数量。
 
 ## 统计口径
 
 - 截止日期默认为最新记录当天。按 UTC 比较 1、7、14 或 30 天与相邻上期，缺失日期在图上按零处理。本期列表只包括本期活跃的会话。上期没有同一会话时，增量以零为基线。
-- 读取带时间戳和用量的 assistant 记录。按 `message.id` 跨文件合并，缺失时回退到 `requestId`，两者都没有则逐行保留。冲突时取合计较大的记录，同量优先主会话。重复行按保留记录的日期和模型归类。
+- 各工具独立去重。Claude Code 读取带时间戳和用量的 assistant 记录，跳过 `audit.jsonl`。按 `message.id` 跨文件合并，缺失时回退到 `requestId`，两者都没有则逐行保留。冲突时取合计较大的记录，同量优先主会话。重复行按保留记录的日期和模型归类。
+- [Codex](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) 优先使用单次用量，按线程和累计用量合并重复快照。仅有累计明细时按相邻差值计算，首条从零算起。缓存读取从输入中拆出，推理已包含在输出中。片段日志的首条累计值可能包含更早的调用。
+- Gemini CLI 将工具输入计入普通输入、思考计入输出，并从输入拆出缓存。OpenCode 读取消息级用量，将单列推理计入输出。两者按会话和消息 ID 合并。
+- Cursor 按 UTC 日期和模型分组。无请求或事件 ID 时逐行统计，请勿导入重叠的 CSV。各工具记录一次调用的粒度可能不同。无子代理标识的用量计入主会话，未报告模型时显示 `unknown`。
 - 总量为普通输入、输出、缓存写入和缓存读取之和。各类 Token 价格不同，其他设备、云端和已删除的日志也可能缺失。**本地记录无法证明订阅额度变化或实际扣费。**
 
 ## 隐私与分享
 
 单文件应用在本机运行，没有网络请求、埋点或持久化日志库。浏览器选择目录时可能显示「上传」。刷新页面或清除数据可恢复示例。
 
-页面会显示项目名和 ID，截屏前请检查。Markdown 和 CSV 报告排除对话、路径、项目名、模型名和原始 ID，保留日期、用量和调用次数。导出包含当前时间及模型筛选下的两期数据，不受搜索和分页影响。分享前请复核内容，切勿在公开 Issue 中附上真实日志。
+页面会显示项目名和 ID，截屏前请检查。Markdown 和 CSV 报告排除对话、路径、项目名、模型名和原始 ID，保留日期、用量和调用次数。导出包含当前日期、工具和模型筛选下的两期数据，不受搜索和分页影响。分享前请复核内容，切勿在公开 Issue 中附上真实日志。
 
 ## 参与开发
 
@@ -49,4 +52,4 @@ node build.mjs
 node --test tests.cjs
 ```
 
-[贡献说明](CONTRIBUTING.md) · [MIT 许可证](LICENSE)。本项目由社区独立开发，与 Anthropic 无隶属关系。
+[贡献说明](CONTRIBUTING.md) · [MIT 许可证](LICENSE)。本项目由社区独立开发，与上述工具厂商无隶属关系。

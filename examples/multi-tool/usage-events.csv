@@ -1,0 +1,2 @@
+Date,User,Model,Kind,Input (w/ Cache Write),Input (w/o Cache Write),Cache Read,Output Tokens,Total Tokens,Cost
+2026-12-22T12:30:00.000Z,"Private, Example",gpt-5.4,Included,100,200,400,50,750,0.00

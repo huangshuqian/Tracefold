@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const dbSample=Trace.demo();
-let db=dbSample, en=!/^zh/i.test(globalThis.navigator?.language || 'en'), end=db.last, span=14, metric=0, model='', query='', sort='total', page=0, now,prev;
+let db=dbSample, en=!/^zh/i.test(globalThis.navigator?.language || 'en'), end=db.last, span=14, metric=0, tool='', model='', query='', sort='total', page=0, now,prev;
 const main=$('#app'), dialog=$('#modal');
 const T=(zh,eng)=> en?eng:zh;
 const esc=s=>String(s).replace(/[&<>'"]/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[k]));
@@ -83,17 +83,18 @@ function insight(){
   return diff+focus;
 }
 function render(){
-  ({now,prev}=Trace.compare(db,end,span,metric,model));
+  ({now,prev}=Trace.compare(db,end,span,metric,model,tool));
   document.documentElement.lang=en?'en':'zh-CN';
   $('#nav').innerHTML=`<span class="privacy">${icon('shield')}${T('仅在本地处理','Local only')}</span>${btn('help',T('使用指南','Guide'),'help','bare')}${btn('lang',T('EN','中文'),'globe','bare')}`;
   const demo=db===dbSample;
   const pc=now.total?now.sub/now.total*100:0;
   main.innerHTML=`
     <div class="line headline"><div class="line"><h1>${T('用量复盘','Usage review')}</h1>${demo?`<span class="sample">${icon('flask',14)}${T('示例数据','Demo')}</span>`:btn('reset',T('清除数据','Clear data'),'close','bare')}</div>
-    <div class="line actions">${btn('export',T('导出报告','Export'),'download','outline')}${btn('import',T('导入日志','Import logs'),'upload','primary')}</div></div>
+    <div class="line actions">${btn('models',T('模型用量','Model usage'),'layers','outline')}${btn('export',T('导出报告','Export'),'download','outline')}${btn('import',T('导入日志','Import logs'),'upload','primary')}</div></div>
     <div class="line tools"><div class="line filters">
       ${btn('range',`${formatDate(now.start)} – ${formatDate(now.end)} ${icon('down',14)}`,'calendar','outline',dates(now)+' UTC')}
-      ${sel('model','box',[['',demo?T('示例模型','Demo models'):T('全部模型','All models')],...db.models.map(m=>[m,pretty(m)])],model,T('模型','Model'))}
+      ${sel('tool','folder',[['',T('全部工具','All tools')],...db.tools.map(t=>[t,t])],tool,T('工具','Tool'))}
+      ${sel('model','box',[['',demo?T('示例模型','Demo models'):T('全部模型','All models')],...(tool?db.modelsByTool[tool]:db.models).map(m=>[m,pretty(m)])],model,T('模型','Model'))}
       ${sel('metric','layers',keyNames().map((v,i)=>[i,v]),metric,T('指标','Metric'))}
     </div>${btn('quality',T(`${num(now.calls)} 次调用，合并 ${num(now.duplicates)} 条重复记录`,`${num(now.calls)} calls, ${num(now.duplicates)} duplicate rows merged`)+icon('info',15),warnings()?'info':'check','bare quality '+(warnings()?'warn':''))}</div>
     <div class="panels">
@@ -121,10 +122,10 @@ function render(){
   rows();
 }
 function rows(){
-  const list=now.sessions.map((s,i)=>({...s,index:i})).filter(s=>(s.project+' '+s.id).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b[sort]-a[sort]);
+  const list=now.sessions.map((s,i)=>({...s,index:i})).filter(s=>(s.tool+' '+s.project+' '+s.id).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b[sort]-a[sort]);
   const size=8;
   $('#rows').innerHTML=`<div class="scroll"><table><thead><tr>${[T('项目 / 会话','Project / Session'),T('模型','Model'),T('调用次数','Calls'),T('子代理数','Agents'),sort==='growth'?T('子代理增量','Subagent change'):T('子代理占比','Subagent share'),T('用量','Tokens'),''].map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${list.slice(size*page,size*(page+1)).map(s=>`<tr data-act="session-${s.index}">
-    <td><button data-act="session-${s.index}" class="project"><span class="folder">${icon('folder',19)}</span><span><b title="${esc(s.project)}">${esc(s.project)}</b><small>${esc(shorten(s.id,12))} · ${formatDate(s.last)}</small></span></button></td>
+    <td><button data-act="session-${s.index}" class="project"><span class="folder">${icon('folder',19)}</span><span><b title="${esc(s.project)}">${esc(s.project)}</b><small>${s.tool} · ${s.tool==='Cursor'?T('按日分组','Daily'):esc(shorten(s.id,12))} · ${formatDate(s.last)}</small></span></button></td>
     <td><span class="model">${esc(pretty([...s.models][0]))}${s.models.size>1?' +'+(s.models.size-1):''}</span></td>
     <td>${num(s.calls)}</td><td>${s.count}</td><td>${sort==='growth'?signed(s.growth):`<div class="line ratio"><div class="meter"><i style="width:${s.total?100*s.sub/s.total:0}%"></i></div>${pct(s.sub,s.total)}</div>`}</td>
     <td title="${num(s.total)}"><b>${compact(s.total)}</b></td><td>${icon('right',15)}</td>
@@ -143,7 +144,7 @@ function inspect(i){
   const s=now.sessions[i];
   if(!s)return;
   const top=s.list.find(a=>a.id);
-  openBox(esc(s.project),`<div class="identifier">${esc(s.id)} · ${dates(now)} UTC</div>
+  openBox(esc(s.project),`<div class="identifier">${s.tool} · ${esc(s.id)} · ${dates(now)} UTC</div>
    ${kv([[keyNames()[metric],num(s.total)],[T('子代理占比','Subagent share'),pct(s.sub,s.total)],[T('模型调用','Calls'),num(s.calls)],[T('本期子代理用量','Current agent tokens'),num(s.sub)],[T('上期同一会话的子代理用量','Prior agents in this session'),s.seen?num(s.prior):T('无匹配记录','No matching rows')],[T('子代理增量（上期缺失按 0）','Agent change (missing = 0)'),signed(s.growth)]])}
    ${top&&s.total?para(`用量最大的子代理 <b>${esc(shorten(top.id,16))}</b> 占会话的 ${pct(top.total,s.total)}。可先复查它的任务范围与重复调用。`,`The largest subagent <b>${esc(shorten(top.id,16))}</b> accounts for ${pct(top.total,s.total)} of this session. Check its scope and repeated calls.`):''}
    <div class="scroll"><table class="breakdown"><thead><tr>${[T('代理 / 模型','Agent / Model'),T('调用','Calls'),...keyNames().slice(1),T('总计','Total')].map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>
@@ -161,19 +162,45 @@ function quality(){
   ])}
   <h3>${T('全部导入文件','Entire import')}</h3>
   ${kv([[T('日志文件','Files'),s.files],[T('读取失败或中断','Read errors'),s.failed],[T('损坏、超长或字段异常','Invalid rows'),s.invalid],[T('缺少用量的回复','Missing usage'),s.missing],[T('缺少消息 ID 的行','Missing message ID'),s.weak],[T('重复行数值不一致','Conflicting duplicates'),s.conflicts],[T('找不到主记录的会话组','Unlinked groups'),s.orphan]])}
-  ${para('按 message.id 跨文件合并，缺失时使用 requestId，再缺失则逐条保留。冲突时取 Token 总数较大的一行，同总数优先主会话。重复行的原始计数归入保留行的日期和模型。','Merge by message.id across files, then requestId. Count unkeyed rows individually. Prefer larger totals, then main records. Raw duplicates use the retained date and model.')}
+  ${para('同一工具内按消息或请求 ID 合并。Codex 按线程和累计用量识别重复快照，优先使用单次用量明细。没有 ID 的 Cursor 行逐条计算。','IDs are scoped to the originating tool. Codex matches snapshots by thread and cumulative usage, preferring per-response details. Cursor rows without IDs count individually.')}
+  ${para('Cursor 按 UTC 日期和模型分组。未标注子代理的用量计入主会话。不同工具的调用记录粒度可能不同。','Cursor groups usage by UTC day and model. Usage without a subagent marker counts as main. Tools may report calls at different granularities.')}
   ${para('全部 Token 为普通输入、输出、缓存写入和读取之和，各项价格不同。缺失日期在图中按零显示。仅导入主文件会漏掉子代理。','Total tokens sum uncached input, output, cache writes and reads. Rates differ. Missing days plot as zero. Main files alone may omit agents.')}`);
 }
-function importBox(error=''){
-  openBox(T('导入 Claude Code 日志','Import Claude Code logs'),`
+function modelUsage(){
+  const groups=Trace.byModel(db,end,span,metric);
+  openBox(T('模型用量','Model usage'),`
+    <div class="identifier">${dates(now)} UTC · ${keyNames()[metric]}</div>
+    ${para('显示这两期的全部工具和模型。点击模型查看对应会话。','All tools and models in both periods. Select a model to inspect its sessions.')}
+    <div class="scroll"><table class="models"><thead><tr>${[T('模型 / 工具','Model / Tool'),T('本期调用','Calls'),T('本期','Current'),T('上期','Prior'),T('变化','Change')].map(v=>`<th>${v}</th>`).join('')}</tr></thead>
+    <tbody>${groups.map((g,i)=>`<tr><td>${btn('pick-'+i,esc(g.model),'','bare')}<small>${g.tool}</small></td>
+      <td>${num(g.calls)}</td><td><b>${num(g.total)}</b></td><td>${num(g.prior)}</td><td>${delta(g.total,g.prior)}</td></tr>`).join('')}</tbody></table></div>
+    ${groups.length?'':para('两期均无用量记录。','No usage in either period.')}`,true);
+}
+function importBox(error='',append=false){
+  openBox(T('导入用量记录','Import usage'),`
   ${error?`<p class="error" role="alert">${error}</p>`:''}
-  ${para('建议选择整个项目目录，包含主会话和 subagents 子目录。只读取 .jsonl 文件。','Choose a project folder including its subagents directory. Only .jsonl files are read.')}
+  ${para('自动识别以下格式。点开工具名查看文件位置。','Formats are detected automatically. Expand a tool to find its files.')}
+  <div class="locations">
+  <details><summary>Codex <small>JSONL</small></summary>
+  <code>Windows　%USERPROFILE%\\.codex\\sessions<br>macOS / Linux　~/.codex/sessions</code>
+  ${para('也可选择 CODEX_HOME 下的 sessions 或 archived_sessions。','You can also select sessions or archived_sessions inside CODEX_HOME.')}</details>
+  <details><summary>Claude Code <small>JSONL</small></summary>
   <code>Windows　%USERPROFILE%\\.claude\\projects<br>macOS / Linux　~/.claude/projects</code>
-  <details><summary>${T('Windows 桌面版找不到日志？','Using the Windows desktop app?')}</summary>
-  ${para('部分安装会把会话存在下方目录。可复制到文件夹选择框，程序会跳过 audit.jsonl。','Some installations store sessions here. Paste the path into the folder picker. Tracefold skips audit.jsonl.')}
+  ${para('建议保留 subagents 子目录。部分 Windows 桌面版可尝试以下目录。','Keep the subagents folder. Some Windows desktop versions use the following location.')}
   <code>%LOCALAPPDATA%\\Claude-3p\\local-agent-mode-sessions</code></details>
-  <div class="drop" id="drop">${icon('upload',28)}<b>${T('拖入项目目录或 .jsonl 文件','Drop project folders or .jsonl files here')}</b><div class="line">${btn('folder',T('选择目录','Choose folder'),'folder','primary')}${btn('files',T('选择文件','Choose files'),'file','outline')}</div></div>
-  ${para('浏览器可能提示“上传”。解析完全在本机完成，重新导入会替换当前数据，刷新后恢复示例。','Your browser may say “Upload”. Processing is local. Import replaces the current data. Refresh to restore the demo.')}
+  <details><summary>Gemini CLI <small>JSON · JSONL</small></summary>
+  <code>Windows　%USERPROFILE%\\.gemini\\tmp<br>macOS / Linux　~/.gemini/tmp</code>
+  ${para('打开对应项目的 chats 文件夹，选择 session 文件。','Open the project’s chats folder and choose the session files.')}</details>
+  <details><summary>Cursor <small>CSV</small></summary>
+  ${para('从 Cursor 控制台的 Usage 页面导出带 Token 明细的 CSV。按 UTC 日期和模型分组，避免导入日期重叠的报表。','Export a CSV with token details from Cursor’s Usage dashboard. Rows are grouped by UTC day and model. Avoid overlapping exports.')}</details>
+  <details><summary>OpenCode <small>JSON</small></summary>
+  ${para('导入会话导出的 JSON 文件。请将命令中的 ID 换成实际会话 ID。','Import a session export. Replace ID with your session ID.')}
+  <code>opencode session export ID &gt; session.json</code>
+  ${para('旧版命令为 opencode export ID。请选择 JSON 文件。','Older versions use opencode export ID. Select the JSON file.')}</details>
+  </div>
+  ${db===dbSample?'':`<label class="append"><input id="append" type="checkbox" ${append?'checked':''}>${T('保留当前结果，追加其他工具','Keep current results and add other tools')}</label>`}
+  <div class="drop" id="drop">${icon('upload',26)}<b>${T('拖入日志目录或文件','Drop log folders or files here')}</b><div class="line">${btn('folder',T('选择目录','Choose folder'),'folder','primary')}${btn('files',T('选择文件','Choose files'),'file','outline')}</div></div>
+  ${para('仅在本机解析。默认替换当前结果，可同时拖入多个目录和文件。请只选择日志或导出文件。','Local only. Imports replace results by default. You can drop multiple folders and files together. Select only logs or exports.')}
   <div id="progress" role="status"></div>`);
 }
 let job;
@@ -181,7 +208,8 @@ async function ingest(source){
   job?.abort();
   job=new AbortController();
   const {signal}=job;
-  const progress=$('#progress');
+  const progress=$('#progress'),append=$('#append')?.checked;
+  const fail=error=>importBox(error,append);
   const buttons=dialog.querySelectorAll('.drop button');
   buttons.forEach(b=>b.disabled=false);
   progress.textContent=T('正在查找日志… 若浏览器限制拖放，可改用「选择目录」。','Looking for logs… If your browser restricts drops, try Choose folder.');
@@ -193,18 +221,22 @@ async function ingest(source){
     progress.textContent=T('正在解析…','Parsing…');
     next=await Trace.read(files,(i,n)=>{progress.textContent=`${i} / ${n}`;},signal);
   } catch {
-    if(!signal.aborted && dialog.open)importBox(T('无法读取所选内容。请检查读取权限，或用「选择目录」重试。','Could not read the selection. Check permissions or try Choose folder.'));
+    if(!signal.aborted && dialog.open)fail(T('无法读取所选内容。请检查读取权限，或用「选择目录」重试。','Could not read the selection. Check permissions or try Choose folder.'));
     return;
   }
   if(signal.aborted || !dialog.open)return;
-  if(!next.stats.files)return importBox(T('未找到 .jsonl 日志（已跳过 audit.jsonl）。请用「选择目录」打开项目文件夹。','No .jsonl logs found. Tracefold skips audit.jsonl. Try Choose folder on the project folder.'));
-  if(next.stats.failed===next.stats.files)return importBox(T('所有日志均读取失败。请检查文件权限后重试。','Could not read any log files. Check file permissions and try again.'));
-  if(!next.data.length)return importBox(T('未找到有效记录，请检查 assistant 消息的 timestamp 和 message.usage。','No valid assistant rows. Check timestamp and message.usage.'));
+  if(!next.stats.files)return fail(T('未找到支持的日志。请选择 JSONL、会话 JSON 或 Cursor 用量 CSV。','No supported logs found. Choose JSONL, a session JSON file or a Cursor usage CSV.'));
+  if(next.stats.failed===next.stats.files)return fail(T('所有日志均读取失败。请检查文件权限后重试。','Could not read any log files. Check file permissions and try again.'));
+  if(!next.data.length)return fail(T('未找到带日期和 Token 明细的用量记录。请点开上方工具名核对文件格式。','No dated token usage found. Expand the tool name above to check the format.'));
+  if(append){
+    next=Trace.combine(db,next);
+    if(!next)return fail(T('当前结果已含相同工具。请一次选择该工具的所有文件，或取消勾选后替换。','That tool is already loaded. Select its files together or uncheck the box to replace the results.'));
+  }
   reset(next);
   if(warnings())quality();
 }
 function reset(next){
-  db=next; end=db.last; model=query='';sort='total';page=metric=0;span=14;
+  db=next; end=db.last; tool=model=query='';sort='total';page=metric=0;span=14;
   dialog.close();render();
 }
 function rangeBox(){
@@ -217,7 +249,7 @@ function rangeBox(){
 function guide(){
   openBox(T('使用指南','Guide'),`
   <h3>${T('1. 选取日志','1. Select logs')}</h3>
-  ${para('示例只包含三个模型。导入自己的项目目录后，模型列表按日志内容生成。目录结构有助于关联子代理。请勿分享原始日志。','The demo includes three models. Import a project folder to see the models recorded in your logs. Folder paths link agents to sessions. Keep raw logs private.')}
+  ${para('支持 Codex、Claude Code、Gemini CLI、Cursor 和 OpenCode。导入后按日志中的模型名筛选。打开「模型用量」比较各工具和模型。请勿分享原始日志。','Import Codex, Claude Code, Gemini CLI, Cursor or OpenCode usage. Filter by the models in your records. Open Model usage to compare tools and models. Keep raw logs private.')}
   <h3>${T('2. 定位变化','2. Locate changes')}</h3>
   ${para('默认从最新记录回看 14 天。虚线是上期相对同一天的用量。先按模型筛选，再切换缓存读取，按子代理增量排序，打开会话核查代理。上期未出现的会话按零基线排序，未活跃的旧会话不在本期列表中。','The window ends on the latest log day. Dashes show the equivalent day in the preceding period. Filter by model, select cache reads and sort by subagent growth. New sessions use a zero baseline. Only sessions active in the current period appear.')}
   <h3>${T('3. 核对并分享','3. Review and share')}</h3>
@@ -226,14 +258,14 @@ function guide(){
 }
 function report(csv){
   const demo=db===dbSample;
-  const group=model?T('单一模型','One model'):T('全部模型','All models');
+  const group=(tool?T('单一工具','One tool'):T('全部工具','All tools'))+' · '+(model?T('单一模型','One model'):T('全部模型','All models'));
   const tag=demo?T('示例','Demo'):T('本地','Local');
   const s=db.stats;
   // No free-form log strings in either format, even in model names.
   if(csv){
-    const lines=['source,period,start_utc,end_utc,model_scope,metric,session,agent,calls,input,output,cache_write,cache_read,selected_tokens'];
+    const lines=['source,period,start_utc,end_utc,model_scope,metric,session,agent,calls,input,output,cache_write,cache_read,selected_tokens,tool_scope'];
     for(const t of [now,prev]) t.sessions.forEach((ss,i)=>ss.list.forEach((a,j)=>{
-      lines.push([demo?'demo':'local',t===now?'current':'prior',iso(t.start),iso(t.end),model?'single':'all',['total','input','output','write','read'][metric],'S'+(i+1),a.id?'A'+(j+1):'main',a.calls,...a.a,a.total].join(','));
+      lines.push([demo?'demo':'local',t===now?'current':'prior',iso(t.start),iso(t.end),model?'single':'all',['total','input','output','write','read'][metric],'S'+(i+1),a.id?'A'+(j+1):'main',a.calls,...a.a,a.total,tool?'single':'all'].join(','));
     }));
     return lines.join('\r\n');
   }
@@ -248,7 +280,7 @@ function report(csv){
   }
   if(prev.calls&&now.calls)lines.push(`${T('变化','Delta')} · ${parent()} ${now.main-prev.main} · ${sub()} ${now.sub-prev.sub}`);
   lines.push(`${T('文件读取失败 / 异常行 / 缺用量 / 缺消息 ID / 数值冲突 / 未关联组','Read errors / invalid / missing usage / missing ID / conflicts / unlinked')} · ${[s.failed,s.invalid,s.missing,s.weak,s.conflicts,s.orphan].join(' / ')}`,
-  T('会话按各期独立排序。子代理增量按同一会话计算，上期缺失按零。按消息 ID 合并，缺失时用请求 ID，冲突取总量较大的一条。请结合日志覆盖情况解读。','Ranks reset per period. Agent delta matches session IDs with zero for absent sessions. Merge by message ID, falling back to request ID. Keep larger totals on conflict. Coverage may differ.'));
+  T('会话按各期独立排序。子代理增量按同一会话计算，上期缺失按零。各工具独立去重。无子代理标识的用量计入主会话。请结合日志覆盖情况解读。','Ranks reset per period. Agent delta matches session IDs with zero for absent sessions. Duplicates are merged within each tool. Unattributed usage counts as main. Coverage may differ.'));
   return lines.join('\n\n');
 }
 function download(csv){
@@ -263,7 +295,7 @@ const actions={
     ${para('报告保留日期和用量，分享前请自行检查。','Review dates and usage before sharing.')}
     <div class="choices">${btn('md',T('复盘报告 · Markdown','Summary · Markdown'),'download','primary')}${btn('csv',T('代理明细 · CSV','Agent details · CSV'),'download','outline')}</div>`),
   md:()=>download(false),csv:()=>download(true),files:()=>$('#files').click(),folder:()=>$('#folder').click(),
-  quality,help:guide,range:rangeBox,top:()=>inspect(0),reset:()=>reset(dbSample),
+  models:modelUsage,quality,help:guide,range:rangeBox,top:()=>inspect(0),reset:()=>reset(dbSample),
   close:()=>dialog.close(),lang:()=>{en=!en;render();},
   next:()=>{page++;rows();},back:()=>{page--;rows();},
   apply:()=>{const u=$('#until');if(!u.reportValidity())return;end=Trace.day(u.value);span=+dialog.querySelector(':checked').value;page=0;dialog.close();render();}
@@ -272,13 +304,17 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
   if(!el)return;
   const a=el.dataset.act;
+  if(a.startsWith('pick-')){
+    const g=Trace.byModel(db,end,span,metric)[+a.slice(5)];
+    tool=g.tool;model=g.model;query='';page=0;dialog.close();render();return;
+  }
   if(a.startsWith('session-'))inspect(+a.slice(8));else actions[a]?.();
 });
 dialog.addEventListener('close',()=>{if(!dialog.open){job?.abort();dialog.innerHTML='';}});
 document.addEventListener('change',e=>{
   const {id,value}=e.target;
   if(id==='files'||id==='folder'){ingest(e.target.files);e.target.value='';return;}
-  if(id==='metric')metric=+value;else if(id==='model')model=value;else if(id==='sort')sort=value;else return;
+  if(id==='tool'){tool=value;model='';}else if(id==='metric')metric=+value;else if(id==='model')model=value;else if(id==='sort')sort=value;else return;
   page=0;render();
 });
 document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value.trim();page=0;rows();}});

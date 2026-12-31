@@ -10,5 +10,8 @@ node_modules/
 !examples/demo-project/main-001/subagents/agent-agent001.jsonl
 *.log
 *.csv
+!examples/multi-tool/rollout-demo.jsonl
+!examples/multi-tool/rollout-child.jsonl
+!examples/multi-tool/usage-events.csv
 Tracefold-*.md
 *.zip

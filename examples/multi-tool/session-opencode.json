@@ -1,0 +1,6 @@
+{
+  "info": {"id":"main-001","directory":"/demo/PrivateOpenCode"},
+  "messages": [
+    {"info":{"id":"msg_1","role":"assistant","modelID":"deepseek-chat","time":{"created":1797937200000},"tokens":{"input":200,"output":40,"reasoning":10,"cache":{"read":80,"write":20}}},"parts":[]}
+  ]
+}

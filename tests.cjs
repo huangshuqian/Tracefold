@@ -125,8 +125,8 @@ test('very small UTF8 chunks, CRLF, last line without newline',async()=>{
   const db=await T.read([f]);
   assert.equal(db.data[0].project,'中文');assert.equal(T.compare(db,day,1).now.total,10);
 });
-test('read failure is reported, non-jsonl ignored',async()=>{
-  const db=await T.read([{name:'fail.jsonl',stream(){throw Error()}},{name:'ignore.csv'},files[0]]);
+test('read failure is reported, unrelated CSV and text files ignored',async()=>{
+  const db=await T.read([{name:'fail.jsonl',stream(){throw Error()}},new File(['id,name\n1,B'],'ignore.csv'),{name:'ignore.txt'},files[0]]);
   assert.equal(db.stats.failed,1);assert.equal(db.stats.files,2);assert.equal(db.data.length,2);
 });
 test('sample daily totals agree with agent detail for every metric',()=>{
@@ -137,12 +137,96 @@ test('sample daily totals agree with agent detail for every metric',()=>{
     assert.equal(t.total,t.sessions.flatMap(x=>x.list).reduce((v,x)=>v+x.total,0));
   }
 });
+const extra=['rollout-demo.jsonl','rollout-child.jsonl','session-gemini.json','session-opencode.json','usage-events.csv']
+  .map(name=>new File([readFileSync('examples/multi-tool/'+name)],name));
+const timestamp='2026-12-22T09:00:00Z';
+const jsonl=(...rows)=>new File([rows.map(x=>JSON.stringify(x)).join('\n')],'sample.jsonl');
+const event=payload=>({timestamp,type:'event_msg',payload:{type:'token_count',info:payload}});
+test('five tools keep identical session and message IDs separate and filter by model and tool',async()=>{
+  const db=await T.read([...files,...extra]);
+  assert.deepEqual(db.tools,['Claude Code','Codex','Cursor','Gemini CLI','OpenCode']);
+  assert.deepEqual(db.modelsByTool.Codex,['gpt-5.3-codex','gpt-5.4']);
+  const {now,prev}=T.compare(db,day,14);
+  assert.deepEqual([now.total,now.raw,now.calls,now.sub,now.sessions.length,prev.total],[7000,8900,7,3400,5,1000]);
+  assert.deepEqual(db.tools.map(t=>T.compare(db,day,14,0,'',t).now.total),[4000,1300,750,600,350]);
+  assert.equal(T.compare(db,day,14,0,'gpt-5.4').now.total,950);
+  assert.equal(T.compare(db,day,14,0,'gpt-5.4','Codex').now.total,200);
+  assert.equal(now.sessions.find(s=>s.tool==='Codex').seen,false);
+  assert.equal(db.stats.orphan,0);
+  assert.equal(db.stats.conflicts,0);
+  for(let k=0;k<5;k++){
+    const groups=T.byModel(db,day,14,k),result=T.compare(db,day,14,k);
+    assert.equal(groups.reduce((a,b)=>a+b.total,0),result.now.total);
+    assert.equal(groups.reduce((a,b)=>a+b.prior,0),result.prev.total);
+  }
+  assert.doesNotMatch(JSON.stringify(db),/PrivateResponse|PrivateHash|Private, Example|msg_1/);
+});
+test('appending another tool matches one import and overlapping tools are rejected',async()=>{
+  const a=await T.read(files),b=await T.read(extra);
+  const both=T.combine(a,b);
+  assert.deepEqual(T.compare(both,day,14),T.compare(await T.read([...files,...extra]),day,14));
+  assert.equal(T.combine(both,b),null);
+  assert.equal(a.tools.length,1);
+});
+test('Codex uses per-call usage, merges repeated counters, and separates cached input without adding reasoning twice',async()=>{
+  const first={input_tokens:120,cached_input_tokens:100,output_tokens:10,reasoning_output_tokens:8,total_tokens:130};
+  const second={input_tokens:180,cached_input_tokens:150,output_tokens:30,total_tokens:210};
+  const meta={type:'session_meta',payload:{id:'thread',cwd:'C:\\demo\\project'}};
+  const context=model=>({type:'turn_context',payload:{model}});
+  const db=await T.read([jsonl(meta,context('first'),event(null),event({total_token_usage:first,last_token_usage:first}),
+    context('second'),event({total_token_usage:first,last_token_usage:first}),event({total_token_usage:second}),
+    event({total_token_usage:second}),event({last_token_usage:{input_tokens:4,cached_input_tokens:9}}))]);
+  assert.deepEqual(db.data.map(r=>r.a),[[20,10,0,100],[10,20,0,50]]);
+  assert.deepEqual(db.data.map(r=>r.model),['first','second']);
+  assert.equal(T.compare(db,day,1).now.total,210);
+  assert.equal(db.stats.invalid,1);
+  assert.equal(db.data[0].project,'project');
+});
+test('Codex prefers a detailed response model over a matching snapshot regardless of order',async()=>{
+  const lines=(await extra[0].text()).trim().split('\n').map(JSON.parse);
+  lines[1].payload.model='fallback';
+  for(const pair of [[2,3],[3,2]]){
+    const db=await T.read([jsonl(lines[0],lines[1],...pair.map(i=>lines[i]))]);
+    assert.deepEqual(db.models,['gpt-5.3-codex']);
+    assert.deepEqual(db.data[0].a,[200,100,0,800]);
+  }
+});
+test('Gemini JSON and append-only JSONL merge message updates and account for cached, tool and thought tokens',async()=>{
+  const {messages,...meta}=JSON.parse(await extra[2].text());
+  const m=messages[0];
+  const db=await T.read([extra[2],jsonl(meta,{...m,tokens:undefined},m,{...m,id:'bad',tokens:{input:1,cached:3}})]);
+  assert.equal(db.data.length,1);
+  assert.deepEqual(db.data[0].a,[210,90,0,300]);
+  assert.equal(db.stats.invalid,1);
+  assert.equal(db.stats.duplicates,1);
+});
+test('OpenCode reads nested and flat messages without counting session or part totals',async()=>{
+  const legacy=JSON.parse(await extra[3].text());
+  const msg=legacy.messages[0].info;
+  const child={info:{id:'child',parentID:legacy.info.id,tokens:msg.tokens},messages:[
+    {type:'user',tokens:msg.tokens},{type:'assistant',model:{modelID:'qwen'},id:'child-msg',time:msg.time,tokens:msg.tokens}]};
+  const file=new File([Buffer.from('\ufeff'+JSON.stringify(child),'utf16le')],'session.json');
+  const db=await T.read([extra[3],file]);
+  assert.equal(T.compare(db,day,1).now.sub,350);
+  assert.deepEqual(db.data[0].a,[200,50,20,80]);
+  assert.equal(db.data[1].model,'qwen');
+  assert.equal(db.stats.orphan,0);
+});
+test('Cursor parses quoted CSV, keeps distinct unkeyed events, ignores cost and rejects invalid counts',async()=>{
+  const header=(await extra[4].text()).split('\n')[0].trim();
+  const row='2026-12-23T00:00:00+08:00,"a ""name"", b",auto,Included,25,"1,000",30,5,1060,0.01';
+  const db=await T.read([new File(['\ufeff'+[header,row,row,row.replace(',25,',',-1,')].join('\r\n')],'cursor.csv')]);
+  assert.equal(db.stats.invalid,1);
+  assert.equal(T.compare(db,day,1).now.total,2120);
+  assert.equal(db.data[0].sid,'2026-12-22 · auto');
+  assert.deepEqual(db.data[0].a,[1000,5,25,30]);
+});
 test('exports exclude arbitrary names, prompts and IDs',async()=>{
   const vm=require('node:vm');
-  const ctx={Trace:T,document:{querySelector:()=>({addEventListener:()=>{}}),addEventListener:()=>{}},sample:await T.read(files)};
+  const ctx={Trace:T,document:{querySelector:()=>({addEventListener:()=>{}}),addEventListener:()=>{}},sample:await T.read([...files,...extra])};
   const src=readFileSync('src/app.js','utf8').trim();
   const result=vm.runInNewContext(src.slice(0,src.lastIndexOf('render();'))+`
     db=sample;({now,prev}=Trace.compare(db,db.last,14));[report(true),report(false)];`,ctx);
-  assert.doesNotMatch(result.join(''),/Private|main-001|agent001|other-session|msg_|claude-opus/);
-  assert.match(result[0],/3200/);assert.match(result[1],/4000/);
+  assert.doesNotMatch(result.join(''),/Private|main-001|agent001|other-session|msg_|claude-opus|gpt-5|deepseek|gemini-2|\.jsonl/i);
+  assert.match(result[0],/3200/);assert.match(result[1],/7000/);
 });

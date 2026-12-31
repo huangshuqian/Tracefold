@@ -2,43 +2,46 @@
 
 [简体中文](README.zh-CN.md) · [Download Tracefold.html](https://github.com/huangshuqian/Tracefold/releases/latest/download/Tracefold.html) · [Source ZIP](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)
 
-**Find out where your Claude Code tokens went.** Tracefold is a single offline HTML file. Open a project folder to compare main sessions with subagents, check how much duplicate log entries add, and export a report without sharing your conversations.
+**Compare token usage across coding tools and models.** Tracefold is a single offline HTML file. Review Codex, Claude Code, Gemini CLI, Cursor and OpenCode usage, compare periods, inspect subagents and export redacted reports.
 
 ![Tracefold showing two weeks of synthetic usage, a subagent breakdown and the most active sessions](preview.png)
 
 ## Try it in a minute
 
-1. Download **Tracefold.html** above, or extract the source ZIP. Open the file locally in desktop Chrome or Edge. No server, account, API key or package installation is required.
-2. Explore the synthetic demo. Use the language switch at the top for English or Simplified Chinese. The model filter only lists models found in the loaded data.
-3. Select **Import logs → Choose folder**. Try [examples/demo-project](examples/demo-project) from the ZIP, or select a project folder from the locations below. Keep the main transcript and its `subagents` directory together. If you opened the HTML from the source ZIP, you can also drag the whole folder onto the page.
-4. Click the call count to inspect duplicates and coverage. Try sorting by **Subagent growth**, then click a session to see per-agent input, output, cache writes and cache reads.
+1. For multi-tool support, extract the [source ZIP](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip) and open **Tracefold.html** in desktop Chrome or Edge. The v0.1.0 release attachment supports Claude Code only. No server, account, API key or installation is required.
+2. Explore the synthetic demo. **Model usage** shows all tools and models for the selected periods and metric. Click a model to inspect its sessions. Use the language switch for English or Simplified Chinese.
+3. Select **Import logs** for tool-specific instructions or drop multiple folders and files together. Tool and model filters reflect the imported data. Choose **All tools** and a model to combine matching model names across tools.
+4. Imports replace results by default. Check **Keep current results and add other tools** to add a different tool. Select all files from the same tool together. Close the import dialog to cancel.
+5. Click the call count to review duplicates and coverage. Sort by **Subagent growth** and select a session to see the per-agent breakdown.
 
-The two sample files produce **4,000 tokens** in the current window, including 3,200 from a subagent. Summing every row gives 4,800 because one main response was logged twice. The preceding window contains 1,000 tokens.
+Drop the entire [examples](examples) folder to try all five tools. The raw sum of 8,900 becomes **7,000 tokens** after merging duplicates. Subagents account for 3,400 tokens. The prior period contains 1,000 tokens. The original [demo-project](examples/demo-project) alone gives 4,000 current tokens with an 80% subagent share.
 
 ## Where to find logs
 
-| Setup | Folder to try |
+| Tool | Local files |
 | --- | --- |
-| Windows CLI | `%USERPROFILE%\.claude\projects` |
-| macOS or Linux CLI | `~/.claude/projects` |
-| Custom config | The `projects` folder under `CLAUDE_CONFIG_DIR` |
-| Some Windows desktop installations | `%LOCALAPPDATA%\Claude-3p\local-agent-mode-sessions` |
+| Codex | Rollout JSONL under `~/.codex/sessions` or the `sessions` and `archived_sessions` folders under `CODEX_HOME` |
+| Claude Code | `~/.claude/projects` or the `projects` folder under `CLAUDE_CONFIG_DIR`. Keep the `subagents` folder. Some Windows desktop versions use `%LOCALAPPDATA%\Claude-3p\local-agent-mode-sessions` |
+| [Gemini CLI](https://geminicli.com/docs/cli/session-management/) | Session JSON or JSONL with usage under `~/.gemini/tmp/<project>/chats` |
+| [Cursor](https://cursor.com/dashboard?tab=usage) | Export a Usage CSV with English headers for date, model, input, output and cache details. Cost alone is insufficient |
+| [OpenCode](https://opencode.ai/docs/cli/commands) | Replace ID with the session ID in `opencode session export ID > session.json` or the older `opencode export ID > session.json`. Import the JSON export. Database files are unsupported |
 
-Desktop layouts vary. Tracefold looks for compatible JSONL transcripts in nested directories and skips `audit.jsonl`. If your browser restricts folder drops, use **Choose folder**. If the picker misses hidden directories, choose the individual project files. Standalone files may lose parent associations.
-
-Import large collections one project at a time. Close the import dialog to cancel. A successful import replaces the current results. If some files could not be read, review the error count in **Data checks**.
+On Windows, replace `~` with `%USERPROFILE%`, for example `%USERPROFILE%\.codex\sessions`. Select only log folders or exports. If your browser restricts folder drops, use **Choose folder**. If the picker misses hidden directories, select individual files. Standalone files may lose parent associations. Review any file errors in **Data checks**.
 
 ## How to read the results
 
 - Compare 1, 7, 14 or 30 UTC days against the immediately preceding period of the same length. The latest log date is selected initially. Missing days display as zero. Only active sessions in the selected period appear in the table. Growth uses zero for sessions missing from the prior period.
-- The parser reads assistant messages with a timestamp and usage fields. It merges records across files by `message.id`, falling back to `requestId`. Rows without either ID count separately. On conflicting totals it keeps the larger snapshot, preferring a main record on ties. Raw duplicates are assigned to the retained record’s date and model.
+- Each tool has its own deduplication scope. The Claude Code parser skips `audit.jsonl` and reads assistant messages with a timestamp and usage fields. It merges records across files by `message.id`, falling back to `requestId`. Rows without either ID count separately. On conflicting totals it keeps the larger snapshot, preferring a main record on ties. Raw duplicates are assigned to the retained record’s date and model.
+- [Codex](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) prefers per-response usage and matches snapshots by thread and cumulative counter. With only cumulative details, the parser takes differences starting from zero. A partial log may include earlier usage in its first counter. Cached reads are split from input. Output already includes reasoning.
+- Gemini CLI splits cached input from prompt tokens and adds tool input and thought output. OpenCode uses message-level counts including separate reasoning tokens in output. Both merge by session and message ID.
+- Cursor groups rows by UTC day and model. Without request or event IDs, each row counts separately. Avoid overlapping CSV exports. Call granularity varies by tool. Usage without a subagent marker counts as main. A missing model is shown as `unknown`.
 - The total adds uncached input, output, cache creation and cache reads. Each can have a different price. Missing files, cloud sessions, other devices and changes to the log format may affect results. **Local token counts cannot establish subscription quota, overcharges or actual cost.**
 
 ## Privacy
 
 Tracefold processes selected files in the browser. The local app makes no network requests and has no analytics or persistent log database. A folder picker may say “Upload”. Refresh the page or clear the import to return to the demo.
 
-The screen can show project names and IDs. Markdown and CSV exports omit paths, prompts, project and model names, and original IDs. They retain dates, counts and usage patterns. Review them before sharing. Export covers both filtered periods, independent of the search box and pagination.
+The screen can show project names and IDs. Markdown and CSV exports omit paths, prompts, project and model names, and original IDs. They retain dates, counts and usage patterns. Review them before sharing. Export covers both periods with the selected tool and model, independent of the search box and pagination.
 
 ## Development
 
@@ -51,4 +54,4 @@ node --test tests.cjs
 
 The build combines [src](src) and the license into `Tracefold.html`. See [contributing](CONTRIBUTING.md) for the file layout and privacy guidelines.
 
-[MIT License](LICENSE). Independent project, unaffiliated with Anthropic.
+[MIT License](LICENSE). Independent project, unaffiliated with the tool providers.

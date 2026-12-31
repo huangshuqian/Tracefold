@@ -34,7 +34,7 @@ h1{font-size:27px;letter-spacing:-.8px;line-height:1.4;font-weight:680}
 .headline .line{gap:12px}
 .sample{font-size:12px;color:#6452cc;background:#ebe9ff;padding:4px 9px;border-radius:6px;gap:5px;font-weight:500}
 .actions button{height:40px;padding-inline:17px;font-size:14px}
-.tools{margin-bottom:18px}
+.tools{margin-bottom:18px;flex-wrap:wrap}
 .filters{gap:10px}
 .tools .outline,.select,.search{height:35px;padding:0 11px;gap:8px}
 .select{position:relative;min-width:0}
@@ -137,6 +137,18 @@ dialog::backdrop{background:#14224160}
 code{display:block;padding:12px;line-height:1.8;background:var(--pale);border-radius:8px;font-size:12px;overflow-wrap:anywhere}
 .drop{text-align:center;display:grid;justify-items:center;gap:15px;border:1.5px dashed #b2acef;border-radius:12px;padding:25px 6px;color:#554ace;margin:18px 0}
 .drop button{padding:0 10px}
+.locations{border-block:1px solid var(--edge)}
+.locations details{margin:0;padding:10px 2px}
+.locations details+details{border-top:1px solid var(--edge)}
+.locations summary{margin:0}
+.locations summary small{float:right;margin:0}
+.locations details[open] summary{margin-bottom:10px}
+.locations code+p,.locations code+code{margin-top:8px}
+.append{display:flex;align-items:center;gap:6px;margin-top:15px;cursor:pointer}
+.append input{accent-color:var(--violet)}
+.models td,.models th{text-align:right}
+.models td:first-child,.models th:first-child{text-align:left}
+.models button{color:#5146bb;white-space:normal;overflow-wrap:anywhere;text-align:left;font-weight:600}
 dl{margin:12px 0 17px}
 dl>div{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);padding:8px 0;gap:10px}
 dd{margin:0;font-weight:600}
@@ -170,8 +182,8 @@ footer{flex-wrap:wrap}
 }
 @media(max-width:540px){
 .brand{font-size:19px;gap:6px}.brand svg{width:29px}
-.headline{gap:15px}.actions{width:100%}.actions button{flex:1}
-.filters{width:100%}.filters .select,.filters .outline{font-size:12px;padding:0 6px;gap:4px;flex:1}
+.headline{gap:15px}.actions{width:100%}.actions button{flex:1;padding-inline:5px;gap:4px;font-size:12px}
+.filters{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.filters .select,.filters .outline{font-size:12px;padding:0 6px;gap:4px;flex:1}
 .filters svg:first-child{display:none}.filters .select span{max-width:75px}
 .panels .panel{padding-inline:14px}.panels .trend{height:306px;padding-top:17px}
 h2{font-size:15px}.number strong{font-size:30px}.plot{height:144px;margin-left:33px;margin-top:26px;font-size:10px}
@@ -182,4 +194,5 @@ aside{font-size:12px}aside .bare{font-size:12px}.body{padding:17px}.modalhead{pa
 .project b{max-width:120px;font-size:13px}.project small{font-size:10px}.meter{width:37px}.ratio{font-size:11px;gap:5px}.table td:nth-last-child(2){font-size:13px}
 }
 @media(max-width:390px){.meter,.sourceRow .dot{display:none}.legend{gap:3px}.legend .main{margin-left:0}.filters .select span{max-width:60px}.panels .share{gap:5px}}
+@media(max-width:390px){.actions button svg{display:none}.actions button{padding-inline:2px}}
 @media(prefers-reduced-motion:reduce){*{animation:none;transition:none}}
