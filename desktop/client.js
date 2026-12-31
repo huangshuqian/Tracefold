@@ -1,0 +1,132 @@
+'use strict';
+window.addEventListener('load',()=>{
+  const host=window.go?.main?.Desktop;
+  const bar=$('#native');
+  if(!host){
+    bar.textContent=T('本机连接不可用，仍可手动导入日志。','Local connection unavailable. You can still import files.');
+    return;
+  }
+  const labels={codex:'Codex',archive:'Codex',claude:'Claude Code',desktop:'Claude Desktop',gemini:'Gemini CLI'};
+  let active=[],cache=new Map(),last=null,problem='',busy=false,epoch=0,custom=null;
+  const showTime=()=>last?.toLocaleTimeString(en?'en-US':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  function update(){
+    const connected=active.length>0;
+    const state=busy?T('正在读取日志…','Reading logs…'):problem||
+      (connected?T(`已连接 · ${cache.size} 个文件 · ${showTime()} 更新`,`Connected · ${cache.size} files · Updated ${showTime()}`)
+        :T('自动检测 Codex、Claude 和 Gemini CLI 的日志目录','Find local Codex, Claude and Gemini CLI logs'));
+    bar.innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>
+      <div class="line">${connected?btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
+      ${btn('sources',connected?T('管理来源','Manage sources'):T('连接本机日志','Connect logs'),'folder','outline')}</div>`;
+    bar.querySelectorAll('button').forEach(b=>b.disabled=busy);
+  }
+  function disconnect(){
+    epoch++;active=[];cache.clear();last=null;problem='';busy=false;update();
+  }
+  const selected=()=>[...dialog.querySelectorAll('[name=source]:checked')].map(el=>el.value);
+  async function sources(){
+    let found;
+    try{found=await host.Sources();}catch{problem=T('无法检查日志目录','Could not check log folders');update();return;}
+    const options=Object.entries(labels).filter(([key])=>key in found);
+    const choice=(key,name,exists,checked)=>`<label><input type="checkbox" name="source" value="${esc(key)}" ${exists?'':'disabled'} ${checked?'checked':''}>
+      <b>${esc(name)}</b><span>${exists?T('可连接','Available'):T('未找到','Not found')}</span></label>`;
+    openBox(T('连接本机日志','Connect local logs'),`
+      ${para('选择要读取的来源。连接后将替换当前结果，每 15 秒检查一次变化。关闭应用后停止读取。','Choose sources to replace this view. Tracefold checks for changes every 15 seconds until you stop syncing or quit.')}
+      <div class="sourceList">${options.map(([k,v])=>choice(k,k==='archive'?'Codex · '+T('归档','Archive'):v,found[k],found[k]&&active.includes(k))).join('')}
+      <div id="custom">${custom?choice(custom.key,custom.name,true,active.includes(custom.key)):''}</div></div>
+      ${btn('customFolder',T('选择其他日志目录','Choose another log folder'),'folder','bare')}
+      ${para('支持 Codex、Claude 和 Gemini CLI 日志。Cursor CSV 和 OpenCode JSON 请使用「导入日志」。','Works with Codex, Claude and Gemini CLI logs. Use Import logs for Cursor CSV and OpenCode JSON.')}
+      <div id="connection" role="status"></div>
+      <div class="line">${btn('close',T('取消','Cancel'),'','outline')}${btn('connectLogs',T('连接并更新','Connect and sync'),'check','primary')}</div>`);
+    const panel=$('#connection');
+    actions.customFolder=async()=>{
+      try{
+        const selection=await host.ChooseFolder();
+        if(!selection || !panel.isConnected)return;
+        custom=selection;
+        $('#custom').innerHTML=choice(custom.key,custom.name,true,true);
+      }catch{panel.textContent=T('无法选择目录，请重试。','Could not open the folder picker.');}
+    };
+  }
+  async function sync(keys,panel=null,force=false){
+    if(busy)return;
+    if(!keys.length){if(panel)panel.textContent=T('请至少选择一个来源。','Select at least one source.');return;}
+    const current=++epoch;
+    busy=true;problem='';update();
+    const cancelled=()=>epoch!==current || (panel?(!dialog.open || !panel.isConnected):dialog.open);
+    const lock=state=>dialog.querySelectorAll('[name=source],[data-act=connectLogs],[data-act=customFolder]').forEach(b=>b.disabled=state);
+    if(panel){lock(true);panel.textContent=T('正在查找日志…','Looking for logs…');}
+    try{
+      const scan=await host.Scan(keys);
+      if(cancelled())return;
+      const files=scan.Files;
+      if(!files.length)throw Error('empty');
+      if(!panel && !force && !scan.Failed && !db.stats.failed && files.length===cache.size && files.every(f=>cache.get(f.Path)?.version===f.Version)){
+        last=new Date();return;
+      }
+      const pending=new Map();
+      let failed=scan.Failed;
+      for(const [i,f] of files.entries()){
+        if(cancelled())return;
+        const hit=cache.get(f.Path);
+        if(!panel && !force && hit?.version===f.Version)pending.set(f.Path,hit);
+        else {
+          if(panel)panel.textContent=T(`读取 ${i+1} / ${files.length}`,`Reading ${i+1} / ${files.length}`);
+          try{pending.set(f.Path,{version:f.Version,text:await host.Usage(f.Token)});}
+          catch{failed++;}
+        }
+      }
+      if(cancelled())return;
+      const collector=Trace.collector();
+      let n=0;
+      for(const [path,file] of pending){
+        // The native reader projects Gemini JSON documents into one usage row per line.
+        const feed=collector.file(path.replace(/\.json$/i,'.jsonl'));
+        for(const line of file.text.split('\n')){
+          feed(line);
+          if(++n%3000===0){
+            await new Promise(resolve=>setTimeout(resolve,0));
+            if(cancelled())return;
+          }
+        }
+      }
+      if(cancelled())return;
+      const next=collector.finish();
+      if(!next.data.length)throw Error('empty');
+      if(failed && !panel)throw Error('partial');
+      next.stats.failed=failed;
+      next.stats.files+=failed;
+      if(panel){
+        tool=model=query='';sort='total';span=14;metric=0;end=next.last;
+        dialog.close();
+      }else{
+        if(end===db.last)end=next.last;
+        if(!next.tools.includes(tool))tool='';
+        if(!(tool?next.modelsByTool[tool]:next.models).includes(model))model='';
+      }
+      page=0;db=next;cache=pending;active=keys;last=new Date();
+      if(failed)problem=T('部分文件未读入，请检查数据核对。','Partial import. Review Data checks.');
+      render();
+    }catch(e){
+      if(cancelled())return;
+      const msg=e.message==='empty'?T('未找到可统计的记录，已保留原结果。','No usable logs. Previous results kept.'):
+        T('读取未完成，已保留原结果。请检查目录权限。','Read incomplete. Previous results kept. Check permissions.');
+      if(panel)panel.textContent=msg;else problem=msg;
+    }finally{
+      if(epoch===current){busy=false;if(panel?.isConnected)lock(false);update();}
+    }
+  }
+  async function save(csv,body){
+    const box=dialog.querySelector('.body');
+    try{
+      if(!await host.SaveReport(csv,body))return;
+      if(box.isConnected)dialog.close();
+    }catch{
+      if(box.isConnected&&!box.querySelector('.error'))box.insertAdjacentHTML('beforeend',`<p role="alert" class="error">${T('请检查保存位置和文件扩展名后重试。','Check the location and extension, then try saving again.')}</p>`);
+    }
+  }
+  Object.assign(actions,{sources,connectLogs:()=>sync(selected(),$('#connection')),
+    refreshLogs:()=>sync(active,null,true),pauseLogs:disconnect});
+  desktopClient={update,disconnect,save};
+  update();
+  setInterval(()=>{if(active.length && !dialog.open && document.activeElement?.id!=='search')sync(active);},15000);
+});

@@ -1,0 +1,21 @@
+#native{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #dde2ec;gap:14px}
+#native button{height:31px;font-size:13px}
+#native .outline{color:#4e44c1;border-color:#cfcaf8;background:#fff}
+#native .outline:hover{background:#f0eeff}
+#native .line{gap:18px}
+.liveState{display:flex;align-items:center;gap:10px;color:#55617a;font-size:13px}
+.liveState::before{content:"";margin-left:4px;border-radius:50%;width:8px;height:8px;background:#8b94aa;box-shadow:0 0 0 4px #e6eaf2}
+.liveState.online::before{background:#169881;box-shadow:0 0 0 4px #d8f3ed}
+.liveState.error::before{background:#bd5c12;box-shadow:0 0 0 4px #ffecd9}
+.headline{padding:20px 0 17px}
+.sourceList{margin-bottom:12px;border-top:1px solid var(--edge)}
+.sourceList label{display:flex;align-items:center;padding:14px 0;gap:10px;border-bottom:1px solid var(--edge);cursor:pointer}
+.sourceList label:hover{background:#f9f9fe}
+.sourceList label:has(:disabled){color:#7a8395;cursor:default;background:none}
+.sourceList b{overflow-wrap:anywhere}
+.sourceList span{margin-left:auto;white-space:nowrap;font-size:12px;color:#16836e}
+.sourceList label:has(:disabled) span{color:#737f96}
+.sourceList input{accent-color:var(--violet);height:16px;width:16px}
+[data-act=customFolder]{color:#5348cc;margin-bottom:10px}
+#connection{margin:10px 0;color:#8e500e;line-height:1.6}
+@media(max-width:1000px){#native .line{gap:10px}.liveState{font-size:12px}}

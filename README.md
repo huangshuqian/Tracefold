@@ -6,6 +6,10 @@
 
 ![Tracefold showing two weeks of synthetic usage, a subagent breakdown and the most active sessions](preview.png)
 
+## Desktop preview
+
+On Windows x64, open the portable `Tracefold.exe`. Choose **Connect logs**, select local sources and click **Connect and sync**. The app checks Codex, Claude Code, supported Windows Claude Desktop folders and Gemini CLI for changes every 15 seconds. Import Cursor and OpenCode exports manually. See the [desktop guide](desktop/README.md) for Windows and universal macOS builds.
+
 ## Try it in a minute
 
 1. For multi-tool support, extract the [source ZIP](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip) and open **Tracefold.html** in desktop Chrome or Edge. The v0.1.0 release attachment supports Claude Code only. No server, account, API key or installation is required.

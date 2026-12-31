@@ -6,6 +6,10 @@
 
 ![使用合成日志展示的用量趋势、子代理占比和会话明细](preview.png)
 
+## 桌面预览版
+
+Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接本机日志**，勾选来源，再点 **连接并更新**。客户端每 15 秒检查一次变化。Codex、Claude Code、部分 Windows 版 Claude 和 Gemini CLI 支持自动更新。Cursor、OpenCode 可手动导入。详见[桌面版使用与构建说明](desktop/README.md)，包括 macOS 通用应用的构建方式。
+
 ## 第一次使用
 
 1. 要使用多工具版，请解压[源码包](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)，用桌面版 Edge 或 Chrome 打开其中的 **Tracefold.html**。v0.1.0 发布附件仅支持 Claude Code。无需安装、登录或填写 API Key。

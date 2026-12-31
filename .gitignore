@@ -15,3 +15,6 @@ node_modules/
 !examples/multi-tool/usage-events.csv
 Tracefold-*.md
 *.zip
+/desktop/assets/
+/desktop/*.syso
+/dist/

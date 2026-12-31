@@ -680,6 +680,7 @@ const $=s=>document.querySelector(s);
 const dbSample=Trace.demo();
 let db=dbSample, en=!/^zh/i.test(globalThis.navigator?.language || 'en'), end=db.last, span=14, metric=0, tool='', model='', query='', sort='total', page=0, now,prev;
 const main=$('#app'), dialog=$('#modal');
+let desktopClient;
 const T=(zh,eng)=> en?eng:zh;
 const esc=s=>String(s).replace(/[&<>'"]/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[k]));
 const shorten=(s,n=10)=>s.length>n?s.slice(0,n)+'…':s;
@@ -797,6 +798,7 @@ function render(){
     </div><div id="rows"></div></section>
     <footer>${T('日期按 UTC 统计。本地 Token 计数无法还原订阅额度或账单。','UTC dates. Local token counts cannot establish quota or charges.')} ${btn('range',dates(now),'','bare')}</footer>`;
   rows();
+  desktopClient?.update();
 }
 function rows(){
   const list=now.sessions.map((s,i)=>({...s,index:i})).filter(s=>(s.tool+' '+s.project+' '+s.id).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b[sort]-a[sort]);
@@ -913,6 +915,7 @@ async function ingest(source){
   if(warnings())quality();
 }
 function reset(next){
+  desktopClient?.disconnect();
   db=next; end=db.last; tool=model=query='';sort='total';page=metric=0;span=14;
   dialog.close();render();
 }
@@ -961,6 +964,7 @@ function report(csv){
   return lines.join('\n\n');
 }
 function download(csv){
+  if(desktopClient)return desktopClient.save(csv,report(csv));
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob([report(csv)],{type:csv?'text/csv;charset=utf-8':'text/markdown;charset=utf-8'}));
   a.href=url;a.download=`Tracefold-${db===dbSample?'demo-':''}${iso(end)}.${csv?'csv':'md'}`;

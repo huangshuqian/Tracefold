@@ -9,6 +9,7 @@ Please use synthetic examples when reporting bugs. Include your browser, OS, the
 - Edit `src/app.js`, `src/shell.html` and `src/style.css` for the interface. Include both Chinese and English text.
 - Add a regression test in `tests.cjs` for parsing changes. Keep the sample data fictional.
 - Run `node build.mjs` and `node --test tests.cjs` with Node.js 24. Commit the regenerated `Tracefold.html` alongside source changes.
+- For the optional desktop client, see [desktop/README.md](desktop/README.md). Keep the HTML build independent of Go.
 - Open the HTML file locally and check the demo and redacted exports. Import `examples/demo-project` through the folder picker and by dropping the folder onto the page. Both should show 4,000 current tokens, 80% subagent share and 1,000 prior tokens. Preserve offline use and avoid external dependencies.
 
 ## 中文
