@@ -15,11 +15,12 @@ import (
 )
 
 type Desktop struct {
-	ctx        context.Context
-	mu         sync.Mutex
-	roots      map[string]string
-	files      map[string]logFile
-	generation uint64
+	diagnosisCancel context.CancelFunc
+	ctx             context.Context
+	mu              sync.Mutex
+	roots           map[string]string
+	files           map[string]logFile
+	generation      uint64
 }
 
 type logFile struct{ root, relative string }

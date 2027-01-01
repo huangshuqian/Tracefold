@@ -13,6 +13,23 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 
 自动更新查找 Codex 的 `sessions` 和 `archived_sessions`、Claude Code 的 `projects`、部分 Windows 桌面版 Claude 的嵌套记录以及 Gemini CLI 的 `chats`。自选目录只查找 JSONL 和 Gemini 的 `session-*.json`，不跟随目录内的符号链接。源文件仍含私人信息，请勿分享。系统 WebView 可能保留常规浏览器缓存。
 
+### AI 诊断中心
+
+连接 Codex 或 Antigravity 后，点顶部 **AI 诊断中心**。选定本地日期、来源和项目，点 **应用**。左侧显示本机规则建议，点编号可以查看 Skill 读取、项目或具体步骤。读取尝试不一定成功，输入变化也可能来自其他工具和缓存。
+
+- **生成建议** 使用已安装并登录的 Codex CLI 或 Antigravity CLI。Tracefold 启动独立临时工作区，通过 stdio MCP 提供当期匿名快照。一次运行最多等待两分钟，关闭面板可以取消。反重力这次运行使用较低推理强度。不会写入全局 MCP 配置，也不修改 Skill。
+- 模型请求会联网并消耗所选账号额度。Tracefold 提供日期、计数、估算体积及 S01、P01 等快照内编号。名称、会话 ID、路径、对话与正文不进入 MCP 响应。Agent 可能按自身设置保存会话或加载自己的上下文。**MCP 已读取** 仅表示工具确实取到了快照。引用和建议仍需人工核对。
+- **复制脱敏提示词和数据** 可用于其他 Agent。预览包含至多 8 项 Skill 与 4 个项目。每个 Agent 的最近一份报告留在当前连接的内存里，切换来源或停止同步会清空。已更换数据时，旧报告单独标明。
+- **连接外部 MCP 客户端** 可注册独立的本地服务。程序为当前 Tracefold 可执行文件，参数是单个 `mcp`。点 **共享一小时** 后，按页面显示的命令自行注册，或把配置项合并到客户端。不要覆盖已有配置。内置诊断无需这一步。
+
+服务按请求读取用户配置目录里的 `Tracefold/diagnostics/shared.json`，没有网络监听。此快照涵盖当前筛选下的全部匿名行，独立于之后的刷新和客户端退出。更改范围后需要重新共享。到期后服务拒绝读取，**撤销共享** 会删除快照文件，不能收回其他客户端已复制的数据。内置诊断使用独立的短时快照，正常结束后清理。
+
+| MCP 工具 | 用途 |
+| --- | --- |
+| `tracefold_diagnose` | 获取已共享范围、汇总、覆盖情况和优先检查项 |
+| `tracefold_skills` | 获取匿名 Skill 统计，可选 `page` 从 1 开始，每页 20 行 |
+| `tracefold_projects` | 获取匿名项目统计，分页方式相同 |
+
 ### 项目与 Skill 分析
 
 连接 Codex、所选归档或 Antigravity 桌面版和 CLI 后，点 **项目与 Skill 分析**。它单独读取一次本机快照。关闭后重开可更新。日期按本地时区逐步筛选，含首尾两天。默认从最新一步回看 30 天，也可选全部历史。原总览、累计和报告继续使用原有口径。
@@ -39,6 +56,14 @@ The client checks for changes every 15 seconds while the dashboard is idle. It d
 
 The native reader passes usage and attribution fields to the shared JavaScript parser. The live cache is held in memory. The system WebView may keep its usual browser cache. Closing the app ends monitoring. Source selections do not persist across launches.
 
+### AI diagnostics
+
+Select **AI diagnostics** after connecting Codex or Antigravity. Apply date, agent and project filters first. Rule-based suggestions run locally. Select an ID to inspect its evidence. Use **Generate** with a signed-in local Codex CLI or Antigravity CLI. It calls your provider online and uses your quota. The app runs the CLI in a temporary workspace with a private read-only stdio MCP snapshot. Antigravity uses low effort for this run. Close the dialog to cancel. There is a two-minute timeout.
+
+The MCP payload contains dates, counts, size estimates and snapshot-specific IDs. It excludes names, conversation IDs, paths and source text. Your CLI may load its own context and retain its conversations. A confirmed MCP read does not verify model conclusions. The latest report per CLI stays in memory until disconnect or source change. **Copy prompt and summary** includes up to eight skills and four projects.
+
+For other clients, expand **Connect an external MCP client**. Launch the Tracefold executable with one argument, `mcp`, over stdio. Register it using the displayed command or merge the JSON with your existing configuration. Click **Share for 1 h** to publish the filtered anonymous snapshot. The tools are `tracefold_diagnose`, `tracefold_skills` and `tracefold_projects`. The last two accept an optional one-based `page` of 20 records. No network listener is required. The snapshot in the user configuration folder under `Tracefold/diagnostics/shared.json` is independent of subsequent refreshes and remains accessible after closing the app until expiry or revocation. Revoke to delete the file. Revocation cannot recall copies. Built-in CLI runs use separate temporary files with no global registration.
+
 ### Projects & skills
 
 Connect Codex (including selected archives), Antigravity or Antigravity CLI, then open **Projects & skills**. Reopen to refresh this snapshot. Dates include both endpoints in local time and apply per response. The default covers 30 days through the latest step. The existing UTC overview and exports stay independent.
@@ -62,7 +87,7 @@ Log analysis runs locally. Only **Check Antigravity quota online** runs the inst
 Run from the repository root with Node.js 24 and Go 1.26 or later. The first build downloads the Go dependencies. On macOS, install Xcode Command Line Tools. The macOS build combines Apple silicon and Intel binaries, signs the app locally with an ad hoc signature and packages it as a ZIP. This preview has not been tested on a Mac or signed and notarized for distribution.
 
 ```sh
-node --test tests.cjs desktop/insights.test.cjs
+node --test tests.cjs desktop/insights.test.cjs desktop/diagnosis.test.cjs
 node desktop/build.mjs
 cd desktop
 go test -tags production ./...

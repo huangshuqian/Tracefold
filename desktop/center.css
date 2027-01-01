@@ -1,0 +1,27 @@
+#native{flex-wrap:wrap}
+#native .line{flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.diagLayout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:30px;margin-top:18px;align-items:start}
+.diagLayout h3{font-size:17px;line-height:1.5}
+.diagLayout h3 small{display:inline;margin-left:12px;color:var(--muted);font-size:12px}
+.diagAdvice ol{padding:0;margin:12px 0;list-style:none}
+.diagAdvice li{display:grid;grid-template-columns:minmax(120px,32%) 1fr;gap:16px;align-items:start;border-top:1px solid var(--edge);padding:14px 0;line-height:1.75}
+.diagAdvice li div{color:#44516a}
+.refLink{display:inline-block;background:none;padding:0;height:auto;text-align:left;color:#5040bd;font-weight:600;white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.65}
+.refLink b{font-size:12px;border-radius:4px;background:#ebe9ff;padding:3px 6px;color:#5040bd}
+.refList{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;max-height:300px;overflow:auto}
+.diagRun{padding:20px;background:#f6f7fc;border:1px solid #e1e5f0;border-radius:12px;min-width:0}
+.diagRun h3{margin-bottom:8px}
+.runLine{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.runLine select{flex:1;min-width:120px;max-width:100%;padding:8px;border:1px solid #d5dbec;border-radius:8px;background:white;font-size:13px}
+.copyDiag{width:100%;margin:10px 0 12px}
+.diagRun details{border-top:1px solid #dbe0ed;padding-top:14px}
+.diagRun details:last-child{margin-bottom:0}
+.diagRun pre,.setupLine code{white-space:pre-wrap;overflow-wrap:anywhere;background:white;font:12px/1.6 Consolas,monospace;max-height:230px;overflow:auto;padding:10px}
+.diagRun textarea{width:100%;height:140px}
+.diagRun p{overflow-wrap:anywhere}
+.setupLine{margin-top:12px;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+.setupLine code{grid-area:2/1/3/3}
+.aiReport{border-left:3px solid #189d8c;background:#f1fbf9;padding:15px 18px;margin-bottom:20px}
+.aiReport>div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;margin-top:8px}
+#diagStatus{color:#8e500e;line-height:1.6}
+@media(max-width:960px){.diagLayout{grid-template-columns:1fr;gap:16px}.diagRun{grid-row:1}.diagAdvice li{grid-template-columns:1fr;gap:5px}}

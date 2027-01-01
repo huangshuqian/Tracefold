@@ -3,7 +3,7 @@ function analysisPanel(host,getKeys){
   const I=Insights;
   let rules=[],source,agent='',from,to,before,until,tab='projects',scope=null,stack=[],compare='projects';
   let results,previous,callbacks=[];
-  const title=()=>T('项目与 Skill 分析','Projects & skills');
+  const title=()=>tab==='diagnose'?T('AI 诊断中心','AI diagnostics'):T('项目与 Skill 分析','Projects & skills');
   const dash='—',fmt=x=>x==null?dash:num(Math.round(x));
   const avg=(x,n)=>n?fmt(x/n):dash;
   const signedChange=x=>x==null?dash:(x>0?'+':'')+fmt(x);
@@ -85,7 +85,7 @@ function analysisPanel(host,getKeys){
           avg(g.delta,g.samples),avg(g.after,g.afterN),fmt(g.size?.Description),fmt(g.size?.BodyEstimate),flags(g).length||dash]),'skillList')+
         para('点击 Skill 查看每次读取的证据。按安装路径区分同名副本。未匹配到当前安装目录时，体积显示为 —。','Select a skill to review the evidence. Copies at different paths are separate. Unknown size means no current manifest matched.');
   }
-  function health(g){
+  function advice(g){
     const n=g.events.length,m=g.size;
     const notes=flags(g).map(k=>({
       repeat:T(`${n} 次读取中有 ${g.repeats} 次是同一会话的重复读取。可检查重复提示或压缩后重新加载是否必要。`,`${g.repeats} of ${n} reads repeat within a session. Review repeated instructions or reloads after compaction.`),
@@ -93,6 +93,10 @@ function analysisPanel(host,getKeys){
       short:T(`正文估计 ${m?.BodyEstimate} Token，${n} 次中有 ${g.short} 次在 3 步内压缩或结束。可试着拆出低频示例。`,`About ${m?.BodyEstimate} body tokens. ${g.short} of ${n} reads ended or compacted within three steps. Try moving occasional examples to a reference.`),
       increase:T(`${g.samples} 次可比较的下步输入平均增加 ${avg(g.delta,g.samples)}。可复查返回内容是否过长，排除其他工具影响。`,`Mean input rose by ${avg(g.delta,g.samples)} over ${g.samples} comparable steps. Check return size and other tool output.`)
     })[k]);
+    return notes;
+  }
+  function health(g){
+    const n=g.events.length,m=g.size,notes=advice(g);
     return crumb(esc(g.name))+`<div class="insPath">${esc(g.key)}</div>`+
       kv([[T('当前 SKILL.md 字节','Current SKILL.md bytes'),fmt(m?.Bytes)],
         [T('描述字符 / 估算 Token','Description chars / est. tokens'),fmt(m?.Description)+' / '+fmt(m?.DescriptionEstimate)],
@@ -160,6 +164,7 @@ function analysisPanel(host,getKeys){
     }
     from=start;to=stop;before=a;until=b;draw();
   }
+  const center=diagnosisCenter({host,button,advice,projectName,openSkill:g=>child(()=>health(g)),openProject:p=>child(()=>sessions(p)),refresh:()=>{if(dialog.open&&tab==='diagnose'&&!stack.length&&source)draw();}});
   function draw(){
     stack=[];
     results=result(from,to);
@@ -175,7 +180,7 @@ function analysisPanel(host,getKeys){
     if(m.Failed||m.Invalid||m.MissingMap||m.CatalogErrors)notices.push(T(`文件失败 ${m.Failed}，无效记录 ${m.Invalid}，项目表缺失 ${m.MissingMap}，目录错误 ${m.CatalogErrors}`,`${m.Failed} read errors, ${m.Invalid} invalid rows, ${m.MissingMap} missing maps, ${m.CatalogErrors} catalog errors`));
     if(results.excluded)notices.push(T(`已忽略 ${results.excluded} 步`,`${results.excluded} excluded steps`));
     show(()=>`
-      <div class="insTabs">${[['projects',T('项目分析','Projects')],['sessions',T('会话追踪','Sessions')],['skills',T('Skill 体检','Skill review')],['compare',T('改前 / 改后','Before / after')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
+      <div class="insTabs">${[['projects',T('项目分析','Projects')],['sessions',T('会话追踪','Sessions')],['skills',T('Skill 体检','Skill review')],['compare',T('改前 / 改后','Before / after')],['diagnose',T('AI 诊断中心','AI diagnostics')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
       <span class="insSpace"></span>${button(T('目录规则','Folder rules')+(rules.length?' ('+rules.length+')':''),()=>child(editRules),'bare')}</div>
       <div class="insCrumb"><select id="insAgent" aria-label="Agent"><option value="">${T('全部 Agent','All agents')}</option>${[...source.agents.keys()].map(k=>`<option ${agent===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
       <select id="insProject" aria-label="${T('项目','Project')}"><option value="-1">${T('全部项目','All projects')}</option>${paths.map((p,i)=>`<option value="${i}" ${scope===p?'selected':''}>${esc(projectName(p))} ${p.includes('/')?' · '+esc(p):''}</option>`).join('')}</select>
@@ -187,7 +192,7 @@ function analysisPanel(host,getKeys){
       ${para('仅分析已连接的 Codex（含所选归档）和 Antigravity 两端。按本地日期逐步筛选。Codex 只用响应明细，Antigravity 只用轨迹中的 PLANNER_RESPONSE。压缩只作标记。旧总览按 UTC 读取数据库并包含压缩，数字可能不同。','Only connected Codex and Antigravity sources are analyzed. Local dates apply per step. Codex uses detailed records. Antigravity uses transcript PLANNER_RESPONSE rows. The UTC overview includes database checkpoints.')}
       ${para('读取为工具调用推断，无法证明读取成功。步号按会话内模型响应编号，重复仅看本窗口。步均只含未缓存输入和输出，加载前从上次压缩后到本步，加载后从下步到压缩、记录末或窗口末。','Read attempts are inferred from calls. Steps are numbered across the session. Repeats count within the window. Means use uncached input plus output, from the last boundary through the load, then until compaction, log end or window end.')}
       ${para('体积取当前安装目录。粗估每 4 个 ASCII 字符或每个其他字符为 1 Token。没有读取记录也可能是日志缺失、版本变化或未启用。关闭面板后重新打开可重读快照。','Sizes reflect current installations. Estimates count four ASCII characters or one other character per token. Missing reads may reflect version changes, coverage or disabled skills. Reopen to refresh.')}</details>
-      ${({projects,sessions,skills,compare:comparison})[tab]()}`);
+      ${({projects,sessions,skills,compare:comparison,diagnose:()=>center.view(results,from,to,m)})[tab]()}`);
     $('#insAgent').onchange=e=>{
       agent=e.target.value;scope=null;
       if(!result(from,to).totals.n)resetRange(source.agents.get(agent)||source.last);
@@ -199,10 +204,21 @@ function analysisPanel(host,getKeys){
       dialog.querySelectorAll('.skillList tbody tr').forEach(tr=>tr.hidden=!tr.cells[0].textContent.toLowerCase().includes(q));
     };
   }
-  async function open(){
+  async function open(start="projects"){
+    tab=start;
     const keys=getKeys();
     if(!keys.some(k=>['codex','archive','antigravity','agy'].includes(k))){
-      openBox(title(),para('请先连接 Codex、Antigravity 或 Antigravity CLI 的本机日志。','Connect local Codex or Antigravity sources first.')+btn('sources',T('连接本机日志','Connect logs'),'folder','primary'));return;
+      openBox(title(),para('请先连接 Codex、Antigravity 或 Antigravity CLI 的本机日志。','Connect local Codex or Antigravity sources first.')+btn('sources',T('连接本机日志','Connect logs'),'folder','primary')+'<div id="externalStatus"></div>');
+      const external=$('#externalStatus');
+      const status=await host.DiagnosticStatus().catch(()=>null);
+      if(external.isConnected&&status?.Expires*1000>Date.now()){
+        external.innerHTML=para('本机有正在共享的 MCP 快照。','An MCP snapshot is shared on this computer.')+'<button type="button" class="outline">'+T('撤销共享','Revoke')+'</button>';
+        external.querySelector('button').onclick=async()=>{
+          try{await host.ShareDiagnosis('');external.textContent=T('共享已撤销。','Sharing revoked.');}
+          catch{external.textContent=T('未能撤销，请重试。','Could not revoke. Please retry.');}
+        };
+      }
+      return;
     }
     openBox(title(),`<p id="insLoad" role="status">${T('正在核对本机步骤和 Skill 目录…','Reading local steps and skill directories…')}</p>`);
     const load=$('#insLoad');
@@ -213,10 +229,12 @@ function analysisPanel(host,getKeys){
       source=I.prepare(data);
       const days=data.Sessions.flatMap(s=>s.Steps.map(r=>r.day)).sort();
       source.first=days[0];source.last=days.at(-1);
-      agent='';scope=null;tab='projects';resetRange(source.last);
+      agent='';scope=null;if(tab==='diagnose')await center.check();
+      if(!load.isConnected||!dialog.open)return;
+      resetRange(source.last);
       draw();
     }catch{openBox(title(),para('读取分析数据失败，请检查来源目录。','Analysis unavailable. Check source folders.'));}
   }
-  dialog.addEventListener('close',()=>{if(!dialog.open){source=results=previous=null;stack=[];callbacks=[];}});
-  return {open,clear:()=>{rules=[];}};
+  dialog.addEventListener('close',()=>{if(!dialog.open){center.cancel();source=results=previous=null;stack=[];callbacks=[];}});
+  return {open,diagnose:()=>open('diagnose'),clear:()=>{rules=[];center.clear();}};
 }

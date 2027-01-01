@@ -44,11 +44,11 @@ func main() {
 	check(err)
 	var rs winres.ResourceSet
 	check(rs.SetIcon(winres.ID(1), icon))
-	vi := version.Info{FileVersion: [4]uint16{0, 3, 0, 2}, ProductVersion: [4]uint16{0, 3, 0, 2}}
+	vi := version.Info{FileVersion: [4]uint16{0, 4, 0, 1}, ProductVersion: [4]uint16{0, 4, 0, 1}}
 	check(vi.Set(version.LangDefault, version.ProductName, "Tracefold"))
 	check(vi.Set(version.LangDefault, version.FileDescription, "Tracefold Desktop"))
-	check(vi.Set(version.LangDefault, version.ProductVersion, "0.3.0-preview.2"))
-	check(vi.Set(version.LangDefault, version.FileVersion, "0.3.0.2"))
+	check(vi.Set(version.LangDefault, version.ProductVersion, "0.4.0-preview.1"))
+	check(vi.Set(version.LangDefault, version.FileVersion, "0.4.0.1"))
 	check(vi.Set(version.LangDefault, version.OriginalFilename, "Tracefold.exe"))
 	rs.SetVersionInfo(vi)
 	rs.SetManifest(winres.AppManifest{DPIAwareness: winres.DPIPerMonitorV2, LongPathAware: true, UseCommonControlsV6: true})

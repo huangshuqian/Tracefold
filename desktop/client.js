@@ -16,7 +16,7 @@ window.addEventListener('load',()=>{
       (connected?T(`已连接 · ${cache.size} 个文件 · ${showTime()} 更新`,`Connected · ${cache.size} files · Updated ${showTime()}`)
         :T('自动检测 Codex、Claude、Gemini CLI 和 Antigravity 日志','Find Codex, Claude, Gemini CLI and Antigravity logs'));
     bar.innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>
-      <div class="line">${btn('analyze',T('项目与 Skill 分析','Projects & skills'),'layers','outline')}${connected?btn('history',T('累计用量','All-time usage'),'','bare')+btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
+      <div class="line">${btn('diagnose',T('AI 诊断中心','AI diagnostics'),'','primary')}${btn('analyze',T('项目与 Skill 分析','Projects & skills'),'layers','outline')}${connected?btn('history',T('累计用量','All-time usage'),'','bare')+btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
       ${btn('sources',connected?T('管理来源','Manage sources'):T('连接本机日志','Connect logs'),'folder','outline')}</div>`;
     bar.querySelectorAll('button').forEach(b=>b.disabled=busy);
   }
@@ -98,6 +98,7 @@ window.addEventListener('load',()=>{
       next.stats.failed=failed;
       next.stats.files+=failed;
       if(panel){
+        if(keys.join()!==active.join())analysis.clear();
         tool=model=query='';sort='total';span=14;metric=0;end=next.last;
         dialog.close();
       }else{
@@ -169,7 +170,7 @@ window.addEventListener('load',()=>{
       if(box.isConnected&&!box.querySelector('.error'))box.insertAdjacentHTML('beforeend',`<p role="alert" class="error">${T('请检查保存位置和文件扩展名后重试。','Check the location and extension, then try saving again.')}</p>`);
     }
   }
-  Object.assign(actions,{sources,history,limits,analyze:analysis.open,connectLogs:()=>sync(selected(),$('#connection')),
+  Object.assign(actions,{sources,history,limits,analyze:analysis.open,diagnose:analysis.diagnose,connectLogs:()=>sync(selected(),$('#connection')),
     refreshLogs:()=>sync(active,null,true),pauseLogs:disconnect});
   desktopClient={update,disconnect,save};
   update();
