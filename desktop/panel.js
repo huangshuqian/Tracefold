@@ -3,7 +3,7 @@ function analysisPanel(host,getKeys){
   const I=Insights;
   let rules=[],source,agent='',from,to,before,until,tab='projects',scope=null,stack=[],compare='projects';
   let results,previous,callbacks=[];
-  const title=()=>tab==='diagnose'?T('AI 诊断中心','AI diagnostics'):T('项目与 Skill 分析','Projects & skills');
+  const title=()=>tab==='diagnose'?T('AI 用量建议','AI diagnostics'):T('项目与 Skill 分析','Projects & skills');
   const dash='—',fmt=x=>x==null?dash:num(Math.round(x));
   const avg=(x,n)=>n?fmt(x/n):dash;
   const signedChange=x=>x==null?dash:(x>0?'+':'')+fmt(x);
@@ -98,6 +98,7 @@ function analysisPanel(host,getKeys){
   function health(g){
     const n=g.events.length,m=g.size,notes=advice(g);
     return crumb(esc(g.name))+`<div class="insPath">${esc(g.key)}</div>`+
+      (m?.EditID?button(T('优化这个 Skill','Improve this skill'),()=>actions.optimize(g.key),'primary'):'')+
       kv([[T('当前 SKILL.md 字节','Current SKILL.md bytes'),fmt(m?.Bytes)],
         [T('描述字符 / 估算 Token','Description chars / est. tokens'),fmt(m?.Description)+' / '+fmt(m?.DescriptionEstimate)],
         [T('正文字符 / 估算 Token','Body chars / est. tokens'),fmt(m?.Body)+' / '+fmt(m?.BodyEstimate)],
@@ -180,8 +181,8 @@ function analysisPanel(host,getKeys){
     if(m.Failed||m.Invalid||m.MissingMap||m.CatalogErrors)notices.push(T(`文件失败 ${m.Failed}，无效记录 ${m.Invalid}，项目表缺失 ${m.MissingMap}，目录错误 ${m.CatalogErrors}`,`${m.Failed} read errors, ${m.Invalid} invalid rows, ${m.MissingMap} missing maps, ${m.CatalogErrors} catalog errors`));
     if(results.excluded)notices.push(T(`已忽略 ${results.excluded} 步`,`${results.excluded} excluded steps`));
     show(()=>`
-      <div class="insTabs">${[['projects',T('项目分析','Projects')],['sessions',T('会话追踪','Sessions')],['skills',T('Skill 体检','Skill review')],['compare',T('改前 / 改后','Before / after')],['diagnose',T('AI 诊断中心','AI diagnostics')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
-      <span class="insSpace"></span>${button(T('目录规则','Folder rules')+(rules.length?' ('+rules.length+')':''),()=>child(editRules),'bare')}</div>
+      <div class="insTabs">${[['projects',T('按项目','Projects')],['sessions',T('看会话','Sessions')],['skills',T('按 Skill','Skill review')],['compare',T('对比用量','Before / after')],['diagnose',T('AI 用量建议','AI diagnostics')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
+      <span class="insSpace"></span>${button(T('合并或忽略','Folder rules')+(rules.length?' ('+rules.length+')':''),()=>child(editRules),'bare')}</div>
       <div class="insCrumb"><select id="insAgent" aria-label="Agent"><option value="">${T('全部 Agent','All agents')}</option>${[...source.agents.keys()].map(k=>`<option ${agent===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
       <select id="insProject" aria-label="${T('项目','Project')}"><option value="-1">${T('全部项目','All projects')}</option>${paths.map((p,i)=>`<option value="${i}" ${scope===p?'selected':''}>${esc(projectName(p))} ${p.includes('/')?' · '+esc(p):''}</option>`).join('')}</select>
       ${tab==='compare'?T('改后','After'):T('本地日期','Local dates')} ${datesInput(from,to)} ${button(T('应用','Apply'),applyRange,'outline')}
@@ -208,7 +209,7 @@ function analysisPanel(host,getKeys){
     tab=start;
     const keys=getKeys();
     if(!keys.some(k=>['codex','archive','antigravity','agy'].includes(k))){
-      openBox(title(),para('请先连接 Codex、Antigravity 或 Antigravity CLI 的本机日志。','Connect local Codex or Antigravity sources first.')+btn('sources',T('连接本机日志','Connect logs'),'folder','primary')+'<div id="externalStatus"></div>');
+      openBox(title(),para('请先连接 Codex、Antigravity 或 Antigravity CLI 的本机日志。','Connect local Codex or Antigravity sources first.')+btn('sources',T('连接工具','Connect logs'),'folder','primary')+'<div id="externalStatus"></div>');
       const external=$('#externalStatus');
       const status=await host.DiagnosticStatus().catch(()=>null);
       if(external.isConnected&&status?.Expires*1000>Date.now()){

@@ -8,11 +8,13 @@
 
 ## 桌面预览版
 
-**AI 诊断中心** 集中显示本地建议。可复制脱敏提示词，也可调用本机已登录的 Codex 或 Antigravity CLI 生成建议，联网时使用自己的账号额度。通过[只读 MCP 服务](desktop/README.md#ai-诊断中心)可选择向其他 Agent 共享一小时匿名快照。
+连接 Codex 或 Antigravity 后，点 **优化 Skill**，选择一份本地 `SKILL.md`。点 **发送原文，生成方案** 会将该文件和用量数字交给你选择的联网 Agent。逐条检查改动，确认后应用会先备份再修改。再次打开该 Skill 可恢复上一版，或对比修改前后各 7 天的用量。[查看操作和隐私说明](desktop/README.md#优化-skill)。
 
-Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接本机日志**，勾选来源，再点 **连接并更新**。客户端每 15 秒检查一次变化。Codex、Claude Code、部分 Windows 版 Claude、Gemini CLI、Antigravity 桌面版和 Antigravity CLI 支持自动更新。点 **累计用量** 可查看全部已连接记录。Antigravity 账号额度仅在点击查询时通过本机 CLI 联网读取。Cursor、OpenCode 可手动导入。详见[桌面版使用与构建说明](desktop/README.md)，包括 macOS 通用应用的构建方式。
+**更多 → AI 用量建议** 集中显示本地建议。可复制脱敏提示词，也可调用本机已登录的 Codex 或 Antigravity CLI 生成建议，联网时使用自己的账号额度。通过[只读 MCP 服务](desktop/README.md#ai-诊断中心)可选择向其他 Agent 共享一小时匿名快照。
 
-在桌面端连接 Codex 或 Antigravity 后，打开 **项目与 Skill 分析**。按本地日期切换项目和 Agent，查看逐步消耗、Skill 读取记录、优化建议与改前改后变化。增量为日志估算。原总览仍使用 UTC。
+Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接工具**，勾选来源，再点 **开始统计**。客户端每 15 秒检查一次变化。Codex、Claude Code、部分 Windows 版 Claude、Gemini CLI、Antigravity 桌面版和 Antigravity CLI 支持自动更新。点 **更多 → 累计用量和额度** 可查看全部已连接记录。Antigravity 账号额度仅在点击查询时通过本机 CLI 联网读取。Cursor、OpenCode 可手动导入。详见[桌面版使用与构建说明](desktop/README.md)，包括 macOS 通用应用的构建方式。
+
+在桌面端连接 Codex 或 Antigravity 后，打开 **查看项目**。按本地日期切换项目和 Agent，查看逐步消耗、Skill 读取记录、优化建议与改前改后变化。增量为日志估算。原总览仍使用 UTC。
 
 ## 第一次使用
 

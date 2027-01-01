@@ -57,7 +57,7 @@ const Insights=(()=>{
     const alias=rules.find(r=>r.path===path)?.alias;
     return alias?'alias:'+alias:path;
   }
-  function analyze(source,{agent='',from,to,rules=[],project=null}){
+  function analyze(source,{agent='',from,to,rules=[],project=null,startMs=-Infinity,stopMs=Infinity}){
     const projects=new Map(),skills=new Map(),totals=fresh();
     let excluded=0;
     function skill(key){
@@ -76,7 +76,7 @@ const Insights=(()=>{
       if(agent&&s.Agent!==agent)continue;
       const key=projectFor(s.path,rules);
       if(project!==null&&project!==key)continue;
-      const rows=s.Steps.filter(r=>from<=r.day&&r.day<=to);
+      const rows=s.Steps.filter(r=>from<=r.day&&r.day<=to&&r.At>=startMs&&r.At<stopMs);
       if(!rows.length)continue;
       if(key===null){excluded+=rows.length;continue;}
       if(!projects.has(key))projects.set(key,{...fresh(),key});
@@ -124,6 +124,16 @@ const Insights=(()=>{
     if(g.samples>=3&&g.delta/g.samples>=1000)reasons.push('increase');
     return reasons;
   }
-  return {normalize,localDay,shift,prepare,analyze,work,flags};
+  // Split by the actual write time, including when it falls inside a session.
+  function effect(source,key,at,now=Date.now()){
+    const week=7*86400000;
+    function windowStats(startMs,stopMs){
+      const g=analyze(source,{from:'0001-01-01',to:'9999-12-31',startMs,stopMs}).skills.get(key);
+      return {loads:g?.events.length||0,repeats:g?.repeats||0,steps:g?.afterN||0,
+        mean:g?.afterN?Math.round(g.after/g.afterN):null,delta:g?.samples?Math.round(g.delta/g.samples):null};
+    }
+    return {before:windowStats(at-week,at),after:windowStats(at,Math.min(now,at+week)),partial:now<at+week};
+  }
+  return {normalize,localDay,shift,prepare,analyze,work,flags,effect};
 })();
 if(typeof module!=='undefined')module.exports=Insights;

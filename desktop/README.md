@@ -6,16 +6,23 @@
 
 Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统需有 WebView2 运行时。预览版未签名，首次打开时 Windows 可能提示发布者未知。
 
-1. 初次打开显示合成数据。点 **连接本机日志** 查看默认目录是否存在。勾选希望统计的来源，点 **连接并更新**。也可以选择自己的日志文件夹。
-2. 应用每 15 秒检查所选目录的变化。使用对话框或编辑搜索框时会暂停定时检查。点 **刷新** 可强制重读，**停止更新** 保留当前结果，**清除数据** 回到示例。
+1. 初次打开显示合成数据。点 **连接工具** 查看默认目录是否存在。勾选希望统计的来源，点 **开始统计**。也可以选择自己的日志文件夹。
+2. 应用每 15 秒检查所选目录的变化。使用对话框或编辑搜索框时会暂停定时检查。打开 **更多**，点 **立即更新** 可强制重读，**停止更新** 保留当前结果，**清空当前统计** 回到示例。
 3. **导入日志** 支持网页版的五种格式。手动导入成功后会停止自动更新。Cursor 用量 CSV 和 OpenCode 会话 JSON 请使用手动导入。
 4. **导出报告** 通过系统保存对话框写入脱敏 Markdown 或 CSV。退出后不再读取文件，下次启动需要重新选择来源。没有后台服务、开机启动项或本地会话数据库。
 
 自动更新查找 Codex 的 `sessions` 和 `archived_sessions`、Claude Code 的 `projects`、部分 Windows 桌面版 Claude 的嵌套记录以及 Gemini CLI 的 `chats`。自选目录只查找 JSONL 和 Gemini 的 `session-*.json`，不跟随目录内的符号链接。源文件仍含私人信息，请勿分享。系统 WebView 可能保留常规浏览器缓存。
 
+### 优化 Skill
+
+1. 连接 Codex 或 Antigravity，点 **优化 Skill**。默认显示最近修改的文件，再按近 30 天同会话重复读取次数排序。可搜索名字或路径。仅支持安装目录下的普通 UTF-8 `SKILL.md`（最大 192 KiB）。内置、插件和链接目录只参与统计。
+2. 核对路径，展开 **检查将发送的原文**。点 **发送原文，生成方案** 后，Tracefold 才会将这一份完整文件和用量数字交给所选 Codex 或 Antigravity CLI。该操作联网、使用账号额度，Agent 可能保留记录。原文中可能有密钥或私有路径，请先检查。原文不会进入诊断 MCP 快照。
+3. 左右对照改动，检查指令、触发条件和权限。可以放弃，或点 **确认修改并备份**。Tracefold 只应用能在原文中唯一匹配的正文替换及可选的单行描述修改。文件已变化或无法备份会停止保存。备份含完整原文，未加密，保存在用户配置目录的 `Tracefold/skill-backups` 下，Windows 为 `%APPDATA%\Tracefold\skill-backups`。清空当前统计会保留备份。
+4. 让 Agent 重新加载技能，执行相似任务。再次打开 **优化 Skill**，点该文件看效果。以最近一次修改时刻为界，比较前后各 7 天的本机记录，改后不足 7 天时只统计到当前。范围涵盖已连接的 Codex 和 Antigravity，同路径合计。步均用量只含加载后至压缩、结束或窗口边界的未缓存输入和输出，多个区间可能重叠。文件估算、任务差异和日志缺口都可能影响解读。需要撤销时，点 **查看并恢复上一版**，核对后确认恢复。
+
 ### AI 诊断中心
 
-连接 Codex 或 Antigravity 后，点顶部 **AI 诊断中心**。选定本地日期、来源和项目，点 **应用**。左侧显示本机规则建议，点编号可以查看 Skill 读取、项目或具体步骤。读取尝试不一定成功，输入变化也可能来自其他工具和缓存。
+连接 Codex 或 Antigravity 后，点 **更多 → AI 用量建议**。选定本地日期、来源和项目，点 **应用**。左侧显示本机规则建议，点编号可以查看 Skill 读取、项目或具体步骤。读取尝试不一定成功，输入变化也可能来自其他工具和缓存。
 
 - **生成建议** 使用已安装并登录的 Codex CLI 或 Antigravity CLI。Tracefold 启动独立临时工作区，通过 stdio MCP 提供当期匿名快照。一次运行最多等待两分钟，关闭面板可以取消。反重力这次运行使用较低推理强度。不会写入全局 MCP 配置，也不修改 Skill。
 - 模型请求会联网并消耗所选账号额度。Tracefold 提供日期、计数、估算体积及 S01、P01 等快照内编号。名称、会话 ID、路径、对话与正文不进入 MCP 响应。Agent 可能按自身设置保存会话或加载自己的上下文。**MCP 已读取** 仅表示工具确实取到了快照。引用和建议仍需人工核对。
@@ -32,33 +39,40 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 
 ### 项目与 Skill 分析
 
-连接 Codex、所选归档或 Antigravity 桌面版和 CLI 后，点 **项目与 Skill 分析**。它单独读取一次本机快照。关闭后重开可更新。日期按本地时区逐步筛选，含首尾两天。默认从最新一步回看 30 天，也可选全部历史。原总览、累计和报告继续使用原有口径。
+连接 Codex、所选归档或 Antigravity 桌面版和 CLI 后，点 **查看项目**。它单独读取一次本机快照。关闭后重开可更新。日期按本地时区逐步筛选，含首尾两天。默认从最新一步回看 30 天，也可选全部历史。原总览、累计和报告继续使用原有口径。
 
-- **项目分析** 按未缓存输入加输出排序。推理是输出的子项。单击项目查看会话，再点会话进入单步曲线。**目录规则** 可把完整路径设为相同别名，或排除目录及其子目录。停止同步后规则清空。
-- **会话追踪** 按各自的日志线程编号，保留窗口外的步号偏移。Codex 从 `session_meta.cwd` 取目录，只统计 `token_usage_record`，按线程与响应 ID 去重。调用前记录的工具请求归到该次模型响应。Antigravity 从 `conversation_summaries.db` 关联工作区，单一工作区优先，否则使用项目 ID 或标记未识别。只统计各自 `brain/*/.system_generated/logs/transcript.jsonl` 的 `PLANNER_RESPONSE`。压缩只标记边界。缺少轨迹的数据库不会补入。原总览用 UTC 和数据库步骤，包含压缩且会去除复制响应，因此两个视图的总数可能不同。
-- **Skill 体检** 识别常见读文件命令和工具中的 `skills/<目录>/SKILL.md`。按路径区分副本，记录读取尝试。工具封装、动态路径、失败的命令或脚本示例可能造成漏计或误判。目录体积使用当前安装的清单，不还原历史版本。仅扫描用户与工作区的 Skill 安装目录、Codex 插件缓存和 Antigravity 配置及内置目录。安装路径和项目路径会显示在本机界面，请勿分享真实截图。
+- **按项目** 按未缓存输入加输出排序。推理是输出的子项。单击项目查看会话，再点会话进入单步曲线。**合并或忽略** 可把完整路径设为相同别名，或排除目录及其子目录。停止同步后规则清空。
+- **看会话** 按各自的日志线程编号，保留窗口外的步号偏移。Codex 从 `session_meta.cwd` 取目录，只统计 `token_usage_record`，按线程与响应 ID 去重。调用前记录的工具请求归到该次模型响应。Antigravity 从 `conversation_summaries.db` 关联工作区，单一工作区优先，否则使用项目 ID 或标记未识别。只统计各自 `brain/*/.system_generated/logs/transcript.jsonl` 的 `PLANNER_RESPONSE`。压缩只标记边界。缺少轨迹的数据库不会补入。原总览用 UTC 和数据库步骤，包含压缩且会去除复制响应，因此两个视图的总数可能不同。
+- **按 Skill** 识别常见读文件命令和工具中的 `skills/<目录>/SKILL.md`。按路径区分副本，记录读取尝试。工具封装、动态路径、失败的命令或脚本示例可能造成漏计或误判。目录体积使用当前安装的清单，不还原历史版本。仅扫描用户与工作区的 Skill 安装目录、Codex 插件缓存和 Antigravity 配置及内置目录。安装路径和项目路径会显示在本机界面，请勿分享真实截图。
 - 点击 Skill 核对每一次的步号、下一步未缓存输入减本步的差值、后续至压缩或结束的步均用量。窗口边界截断统计。同一步多个加载共享一次变化，后续区间可能重叠。描述至少 180 字符且无读取、同会话重复读取、至少 3 次可比较且平均增加至少 1,000、或正文估计至少 1,500 Token 且至少两次并过半或恰好一半在 3 步内结束，会触发相应提示。这些阈值用于人工复查。
-- **改前 / 改后** 使用两组独立本地日期，展示项目或 Skill 变化。工作量、缓存和模型的变化也会影响结果。读取后的差值无法证明因果或实际账单金额。
+- **对比用量** 使用两组独立本地日期，展示项目或 Skill 变化。工作量、缓存和模型的变化也会影响结果。读取后的差值无法证明因果或实际账单金额。
 
 ### Antigravity 桌面版与 CLI
 
-在 **连接本机日志** 中分别勾选 **Antigravity** 和 **Antigravity CLI**。客户端只读打开用户主目录下 `.gemini/antigravity/conversations/*.db` 和 `.gemini/antigravity-cli/conversations/*.db`。自选目录和网页版不解析这些数据库。
+在 **连接工具** 中分别勾选 **Antigravity** 和 **Antigravity CLI**。客户端只读打开用户主目录下 `.gemini/antigravity/conversations/*.db` 和 `.gemini/antigravity-cli/conversations/*.db`。自选目录和网页版不解析这些数据库。
 
-**累计用量** 列出各工具全部已读记录，点击工具名可查看截至该工具最后一条记录的 14 天。每个来源独立按响应 ID 去重。统计使用步骤中的普通输入、输出、缓存写入和缓存读取。思考已包含在输出中，上下文压缩已计入累计，生成记录只用于识别模型。没有子代理标记的调用归入主会话。历史记录缺失或本地数据库格式变化可能导致漏计。请留意读取错误。
+**更多 → 累计用量和额度** 列出各工具全部已读记录，点击工具名可查看截至该工具最后一条记录的 14 天。每个来源独立按响应 ID 去重。统计使用步骤中的普通输入、输出、缓存写入和缓存读取。思考已包含在输出中，上下文压缩已计入累计，生成记录只用于识别模型。没有子代理标记的调用归入主会话。历史记录缺失或本地数据库格式变化可能导致漏计。请留意读取错误。
 
 日志统计在本机完成。仅点击 **联网查 Antigravity 额度** 时，应用才运行本机 `agy usage --json`，使用当前 CLI 登录账号查询剩余额度和重置时间，不传入日志。桌面版和 CLI 可能登录不同账号。Token 合计无法直接换算为账单或剩余额度。
 
 ## Using the desktop client
 
-Run the unsigned Windows x64 preview from `dist/Tracefold.exe` with WebView2 installed. Start with the synthetic demo. **Connect logs** checks which default folders are present. Select sources and choose **Connect and sync** to read their usage. You may also choose a custom folder for JSONL and Gemini session JSON files.
+Run the unsigned Windows x64 preview from `dist/Tracefold.exe` with WebView2 installed. Start with the synthetic demo. **Connect tools** checks which default folders are present. Select sources and choose **Start tracking** to read their usage. You may also choose a custom folder for JSONL and Gemini session JSON files.
 
-The client checks for changes every 15 seconds while the dashboard is idle. It defers checks during dialogs and search. **Refresh** forces a full read. **Stop syncing** keeps the current view. **Clear data** restores the demo. A successful manual import stops live updates. Use manual import for Cursor CSV and OpenCode session JSON. Exports use the system save dialog.
+The client checks for changes every 15 seconds while the dashboard is idle. It defers checks during dialogs and search. Under **More**, **Refresh now** forces a full read. **Stop syncing** keeps the current view. **Clear view** restores the demo. A successful manual import stops live updates. Use manual import for Cursor CSV and OpenCode session JSON. Exports use the system save dialog.
 
 The native reader passes usage and attribution fields to the shared JavaScript parser. The live cache is held in memory. The system WebView may keep its usual browser cache. Closing the app ends monitoring. Source selections do not persist across launches.
 
+### Improve a skill
+
+1. Connect Codex or Antigravity, then select **Improve skill**. Search by name or path. Recent edits come first, followed by repeat reads over 30 days. Directly installed UTF-8 manifests up to 192 KiB are eligible. Linked, bundled and plugin skills are read-only.
+2. Check for secrets before clicking **Send text for review**. This sends the selected file and usage numbers to your signed-in Codex or Antigravity CLI. Online calls use quota and the agent may keep records. The file stays out of the diagnostic MCP snapshot.
+3. Check the proposed edits, including triggers and permissions. Discard or choose **Back up and apply**. Tracefold accepts unique literal body edits and an optional one-line description. A changed source or backup failure stops the edit. Backups contain the full unencrypted original under `Tracefold/skill-backups` in the user configuration directory. Clearing usage leaves them in place.
+4. Reload the skill and try similar tasks. Reopen the skill to compare logs for seven days before and after the latest write across connected Codex and Antigravity sources. Partial windows end at the current time. Means include uncached input and output after a read until compaction, log end or window end. Intervals can overlap. File size estimates do not predict actual savings. To undo, select **Review previous version** and confirm the restore.
+
 ### AI diagnostics
 
-Select **AI diagnostics** after connecting Codex or Antigravity. Apply date, agent and project filters first. Rule-based suggestions run locally. Select an ID to inspect its evidence. Use **Generate** with a signed-in local Codex CLI or Antigravity CLI. It calls your provider online and uses your quota. The app runs the CLI in a temporary workspace with a private read-only stdio MCP snapshot. Antigravity uses low effort for this run. Close the dialog to cancel. There is a two-minute timeout.
+Select **More → AI advice** after connecting Codex or Antigravity. Apply date, agent and project filters first. Rule-based suggestions run locally. Select an ID to inspect its evidence. Use **Generate** with a signed-in local Codex CLI or Antigravity CLI. It calls your provider online and uses your quota. The app runs the CLI in a temporary workspace with a private read-only stdio MCP snapshot. Antigravity uses low effort for this run. Close the dialog to cancel. There is a two-minute timeout.
 
 The MCP payload contains dates, counts, size estimates and snapshot-specific IDs. It excludes names, conversation IDs, paths and source text. Your CLI may load its own context and retain its conversations. A confirmed MCP read does not verify model conclusions. The latest report per CLI stays in memory until disconnect or source change. **Copy prompt and summary** includes up to eight skills and four projects.
 
@@ -66,7 +80,7 @@ For other clients, expand **Connect an external MCP client**. Launch the Tracefo
 
 ### Projects & skills
 
-Connect Codex (including selected archives), Antigravity or Antigravity CLI, then open **Projects & skills**. Reopen to refresh this snapshot. Dates include both endpoints in local time and apply per response. The default covers 30 days through the latest step. The existing UTC overview and exports stay independent.
+Connect Codex (including selected archives), Antigravity or Antigravity CLI, then open **Projects**. Reopen to refresh this snapshot. Dates include both endpoints in local time and apply per response. The default covers 30 days through the latest step. The existing UTC overview and exports stay independent.
 
 Projects rank by uncached input plus output. Reasoning is part of output. Use **Folder rules** to merge paths by alias or exclude subtrees until you disconnect. Select a project, then a session, to inspect the curve. Codex uses session cwd and detailed usage records deduplicated by thread and response. Antigravity joins workspace summaries to transcript planner responses. Checkpoints mark boundaries. Databases without transcripts are omitted. The overview counts checkpoint generation and deduplicates copied responses separately.
 
@@ -74,9 +88,9 @@ Projects rank by uncached input plus output. Reasoning is part of output. Use **
 
 ### Antigravity desktop and CLI
 
-Select **Antigravity** and **Antigravity CLI** separately in **Connect logs**. The native reader opens `~/.gemini/antigravity/conversations/*.db` and `~/.gemini/antigravity-cli/conversations/*.db` read-only. Custom folders and the web app do not import these databases.
+Select **Antigravity** and **Antigravity CLI** separately in **Connect tools**. The native reader opens `~/.gemini/antigravity/conversations/*.db` and `~/.gemini/antigravity-cli/conversations/*.db` read-only. Custom folders and the web app do not import these databases.
 
-**All-time usage** covers all records loaded for each tool. Choose a tool name to see the 14 days ending on its last record. Each source deduplicates response IDs independently. Step totals include ordinary input, output (including thinking), cache writes and reads. Checkpoint tokens are included. Generation metadata supplies model labels only. Unmarked calls count as main. Missing history or database format changes may lead to undercounts. Check for read errors.
+**More → All-time usage & quota** covers all records loaded for each tool. Choose a tool name to see the 14 days ending on its last record. Each source deduplicates response IDs independently. Step totals include ordinary input, output (including thinking), cache writes and reads. Checkpoint tokens are included. Generation metadata supplies model labels only. Unmarked calls count as main. Missing history or database format changes may lead to undercounts. Check for read errors.
 
 Log analysis runs locally. Only **Check Antigravity quota online** runs the installed `agy usage --json` to request limits and reset times for the signed-in CLI account. No log data is passed to the command. The desktop account may differ. Token counts alone cannot determine charges or remaining quota.
 
@@ -99,4 +113,4 @@ go vet -tags production ./...
 | Windows | `dist/Tracefold.exe` |
 | macOS | `dist/Tracefold.app`, `dist/Tracefold-macOS.zip` |
 
-For a synthetic check, use **Import logs** on the entire [examples](../examples) folder for 7,000 current tokens. Use **Connect logs** with [multi-tool](../examples/multi-tool) as a custom folder for 1,900 current tokens from Codex and Gemini CLI only. Use `node desktop/build.mjs --prepare` to refresh the embedded page before running Go tests without packaging. The standalone web app still builds with `node build.mjs` alone.
+For a synthetic check, use **Import logs** on the entire [examples](../examples) folder for 7,000 current tokens. Use **Connect tools** with [multi-tool](../examples/multi-tool) as a custom folder for 1,900 current tokens from Codex and Gemini CLI only. Use `node desktop/build.mjs --prepare` to refresh the embedded page before running Go tests without packaging. The standalone web app still builds with `node build.mjs` alone.

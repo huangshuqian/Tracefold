@@ -348,6 +348,7 @@ func (d *Desktop) Analyze(keys []string) Analysis {
 		root.Close()
 	}
 	a.inventory(roots)
+	d.editor.index(a.Catalog)
 	for i := range a.Sessions {
 		s := &a.Sessions[i]
 		s.ID = fmt.Sprintf("%x", sha256.Sum256([]byte(s.Agent+"\x00"+s.ID)))[:12]

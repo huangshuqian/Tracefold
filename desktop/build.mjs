@@ -16,8 +16,8 @@ const html=read('../Tracefold.html')
   .replace("script-src 'unsafe-inline'","script-src 'self' 'unsafe-inline'")
   .replace('AI Token Usage</span>','Desktop</span>')
   .replace('</header>','</header>\n<div id="native" class="wrap"></div>')
-  .replace('</style>',()=>read('client.css')+read('panel.css')+read('center.css')+'</style>')
-  .replace('</body>',()=>'<script>'+['insights.js','diagnosis.js','center.js','panel.js','client.js'].map(read).join('\n')+'</script>\n</body>');
+  .replace('</style>',()=>read('client.css')+read('panel.css')+read('center.css')+read('optimize.css')+'</style>')
+  .replace('</body>',()=>'<script>'+['insights.js','diagnosis.js','center.js','panel.js','optimize.js','client.js'].map(read).join('\n')+'</script>\n</body>');
 writeFileSync('assets/index.html',html);
 if(process.argv.includes('--prepare'))process.exit(0);
 

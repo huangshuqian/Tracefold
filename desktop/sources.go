@@ -15,6 +15,7 @@ import (
 )
 
 type Desktop struct {
+	editor          skillEditor
 	diagnosisCancel context.CancelFunc
 	ctx             context.Context
 	mu              sync.Mutex

@@ -1,5 +1,19 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const I=require('./insights.js');
+test('skill comparison splits at the write, clips to now and stops at compaction',()=>{
+  const at=Date.now(), week=7*86400000;
+  const step=(ms,n,load=false,Compact=false)=>row(0,n,{At:at+ms,Skills:load?[skill]:[],Compact});
+  const data=I.prepare({Sessions:[{Project:win,Agent:'Codex',Steps:[
+    step(-week-1,500,true),step(-3,10,true),step(-1,90),step(0,20,true),step(1,40,false,true),
+    step(2,1000),step(week,10,true)]}]});
+  const early=I.effect(data,path,at,at+1);
+  assert.deepEqual(early.before,{loads:1,repeats:0,steps:1,mean:100,delta:80});
+  assert.equal(early.after.mean,null);
+  assert.equal(early.partial,true);
+  const weekLater=I.effect(data,path,at,at+week+123);
+  assert.deepEqual(weekLater.after,{loads:1,repeats:0,steps:1,mean:50,delta:20});
+  assert.equal(weekLater.partial,false);
+});
 const uri='file:///e%3A/Gemini/vibecoding';
 const win='E:\\Gemini\\vibecoding';
 const skill='.agents/skills/view/SKILL.md';

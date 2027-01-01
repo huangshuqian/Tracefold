@@ -9,18 +9,44 @@ window.addEventListener('load',()=>{
   const labels={codex:'Codex',archive:'Codex',claude:'Claude Code',desktop:'Claude Desktop',gemini:'Gemini CLI',antigravity:'Antigravity',agy:'Antigravity CLI'};
   let active=[],cache=new Map(),last=null,problem='',busy=false,epoch=0,custom=null;
   const analysis=analysisPanel(host,()=>active);
+  const optimizer=skillOptimizer(host,()=>active);
+  bar.hidden=true;
   const showTime=()=>last?.toLocaleTimeString(en?'en-US':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   function update(){
     const connected=active.length>0;
-    const state=busy?T('正在读取日志…','Reading logs…'):problem||
-      (connected?T(`已连接 · ${cache.size} 个文件 · ${showTime()} 更新`,`Connected · ${cache.size} files · Updated ${showTime()}`)
-        :T('自动检测 Codex、Claude、Gemini CLI 和 Antigravity 日志','Find Codex, Claude, Gemini CLI and Antigravity logs'));
-    bar.innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>
-      <div class="line">${btn('diagnose',T('AI 诊断中心','AI diagnostics'),'','primary')}${btn('analyze',T('项目与 Skill 分析','Projects & skills'),'layers','outline')}${connected?btn('history',T('累计用量','All-time usage'),'','bare')+btn('refreshLogs',T('刷新','Refresh'),'','bare')+btn('pauseLogs',T('停止更新','Stop syncing'),'','bare'):''}
-      ${btn('sources',connected?T('管理来源','Manage sources'):T('连接本机日志','Connect logs'),'folder','outline')}</div>`;
-    bar.querySelectorAll('button').forEach(b=>b.disabled=busy);
+    const state=problem||(connected?T(`已连接 · ${showTime()} 更新`,`Connected · ${showTime()}`):
+      busy?T('读取中…','Reading…'):T('本机统计','Local usage'));
+    $('#nav').innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>`+
+      btn('more',T('更多','More'),'','outline');
+    $('.headline h1').textContent=db===dbSample?T('用量预览','Preview'):T('我的用量','My usage');
+    const mainButtons=$('.headline .actions');
+    const supportsAnalysis=active.some(k=>['codex','archive','antigravity','agy'].includes(k));
+    mainButtons.innerHTML=(supportsAnalysis?btn('analyze',T('查看项目','Projects'),'layers','outline'):
+      db!==dbSample?btn('models',T('查看模型','Models'),'layers','outline'):'')+
+      (supportsAnalysis?btn('optimize',T('优化 Skill','Improve skill'),'','primary'):
+        btn('sources',connected?T('管理工具','Manage tools'):T('连接工具','Connect tools'),'folder','primary'));
+  }
+  function more(){
+    const link=(id,zh,english)=>btn(id,T(zh,english),'','bare');
+    const group=(title,links)=>`<h3>${title}</h3><div class="quickLinks">${links}</div>`;
+    openBox(T('更多','More'),
+      group(T('用量','Usage'),link('models','各模型用量','Model usage')+link('diagnose','AI 用量建议','AI advice')+
+        (active.length?link('history','累计用量和额度','All-time usage & quota'):'')+link('quality','核对数据','Data checks'))+
+      group(T('数据','Data'),link('sources','管理工具','Manage tools')+link('import','导入日志','Import logs')+
+        link('export','导出报告','Export report')+(active.length?link('refreshLogs','立即更新','Refresh now')+link('pauseLogs','停止更新','Stop syncing'):'')+
+        (db!==dbSample?link('clearView','清空当前统计','Clear view'):''))+
+      group(T('帮助','Help'),link('desktopHelp','使用指南','User guide')+link('switchLanguage','English','中文')));
+  }
+  function desktopHelp(){
+    openBox(T('使用指南','User guide'),
+      para('1. 点「连接工具」，勾选本机工具，点「开始统计」。Cursor 和 OpenCode 请从「更多」导入日志。','1. Choose Connect tools, select sources and start tracking. For Cursor or OpenCode, import logs from More.')+
+      para('2. 连接 Codex 或 Antigravity 后，点「查看项目」看每一步的消耗。想找优化方向，点「更多 → AI 用量建议」。','2. Connect Codex or Antigravity for project and step details. Open More → AI advice for suggestions.')+
+      para('3. 点「优化 Skill」，选一份文件，检查原文后发给自己的 Agent。逐条核对改法，确认后才备份并修改。','3. Choose Improve skill, review one file and send it to your agent. Check the changes before confirming the backup and edit.')+
+      para('4. 实际用几次后，重新打开这个 Skill 查看前后用量，也可以恢复上一版。','4. Use the skill, then reopen it to compare real usage or restore the last version.')+
+      btn('help',T('了解图表和报告','About charts and reports'),'','outline'));
   }
   function disconnect(){
+    optimizer.clear();
     analysis.clear();
     epoch++;active=[];cache.clear();last=null;problem='';busy=false;update();
   }
@@ -31,14 +57,14 @@ window.addEventListener('load',()=>{
     const options=Object.entries(labels).filter(([key])=>key in found);
     const choice=(key,name,exists,checked)=>`<label><input type="checkbox" name="source" value="${esc(key)}" ${exists?'':'disabled'} ${checked?'checked':''}>
       <b>${esc(name)}</b><span>${exists?T('可连接','Available'):T('未找到','Not found')}</span></label>`;
-    openBox(T('连接本机日志','Connect local logs'),`
+    openBox(T('连接工具','Connect tools'),`
       ${para('选择要读取的来源。连接后将替换当前结果，每 15 秒检查一次变化。关闭应用后停止读取。','Choose sources to replace this view. Tracefold checks for changes every 15 seconds until you stop syncing or quit.')}
       <div class="sourceList">${options.map(([k,v])=>choice(k,k==='archive'?'Codex · '+T('归档','Archive'):v,found[k],found[k]&&active.includes(k))).join('')}
       <div id="custom">${custom?choice(custom.key,custom.name,true,active.includes(custom.key)):''}</div></div>
       ${btn('customFolder',T('选择其他日志目录','Choose another log folder'),'folder','bare')}
       ${para('Antigravity 两端分别读取本机数据库。Cursor CSV 和 OpenCode JSON 请使用「导入日志」。','Antigravity sources use local databases. Use Import logs for Cursor CSV and OpenCode JSON.')}
       <div id="connection" role="status"></div>
-      <div class="line">${btn('close',T('取消','Cancel'),'','outline')}${btn('connectLogs',T('连接并更新','Connect and sync'),'check','primary')}</div>`);
+      <div class="line">${btn('close',T('取消','Cancel'),'','outline')}${btn('connectLogs',T('开始统计','Start tracking'),'check','primary')}</div>`);
     const panel=$('#connection');
     actions.customFolder=async()=>{
       try{
@@ -170,8 +196,9 @@ window.addEventListener('load',()=>{
       if(box.isConnected&&!box.querySelector('.error'))box.insertAdjacentHTML('beforeend',`<p role="alert" class="error">${T('请检查保存位置和文件扩展名后重试。','Check the location and extension, then try saving again.')}</p>`);
     }
   }
-  Object.assign(actions,{sources,history,limits,analyze:analysis.open,diagnose:analysis.diagnose,connectLogs:()=>sync(selected(),$('#connection')),
-    refreshLogs:()=>sync(active,null,true),pauseLogs:disconnect});
+  Object.assign(actions,{sources,more,desktopHelp,optimize:optimizer.open,history,limits,analyze:analysis.open,diagnose:analysis.diagnose,connectLogs:()=>sync(selected(),$('#connection')),
+    switchLanguage:()=>{dialog.close();actions.lang();},clearView:()=>{dialog.close();actions.reset();},
+    refreshLogs:()=>{dialog.close();sync(active,null,true);},pauseLogs:()=>{dialog.close();disconnect();}});
   desktopClient={update,disconnect,save};
   update();
   setInterval(()=>{if(active.length && !dialog.open && document.activeElement?.id!=='search')sync(active);},15000);

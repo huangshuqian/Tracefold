@@ -115,6 +115,9 @@ func (a *activity) shell(input string) {
 }
 
 type SkillSize struct {
+	direct                                                      bool
+	EditID                                                      string
+	Updated                                                     int64
 	Path, Scope, Project                                        string
 	Bytes, Description, Body, DescriptionEstimate, BodyEstimate int
 }
@@ -165,7 +168,7 @@ func measureSkill(text string) SkillSize {
 }
 
 // Only enumerate installation roots. A path mentioned by a tool is never
-// opened, even if it ends in SKILL.md. Descriptions and bodies stay native.
+// opened, even if it ends in SKILL.md. Analysis only returns sizes and paths.
 func (a *Analysis) inventory(roots map[string]string) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -259,6 +262,8 @@ func (a *Analysis) inventory(roots map[string]string) {
 				return nil
 			}
 			size := measureSkill(string(content))
+			// Nested packages and bundled skills are for analytics only.
+			size.direct = filepath.Base(dir) == "skills" && filepath.Dir(filepath.Dir(p)) == dir
 			size.Path = filepath.ToSlash(p)
 			size.Scope = scope
 			size.Project = projects[dir]
