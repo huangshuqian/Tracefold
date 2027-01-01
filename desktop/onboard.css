@@ -1,0 +1,30 @@
+dialog.welcome{width:min(640px,94vw);max-height:92dvh;border:none;border-radius:16px;padding:0;box-shadow:0 24px 70px rgba(30,36,70,.28);background:#fff;color:var(--ink);overflow:auto}
+dialog.welcome::backdrop{background:rgba(24,28,52,.45)}
+.welcomeBox{padding:26px 30px 24px}
+.welcomeStep{font-size:12px;color:#5f6b84;letter-spacing:.02em}
+.welcomeDots{display:flex;gap:6px;margin-bottom:12px}
+.welcomeDots i{width:24px;height:4px;border-radius:2px;background:#e4e7f2}
+.welcomeDots i.on{background:var(--violet)}
+.welcomeBox h2{font-size:21px;margin:6px 0 10px}
+.welcomeBox p{line-height:1.75;color:#3c4760}
+.welcomeList{margin:10px 0 14px;padding-left:20px;line-height:1.95;color:#3c4760}
+.welcomeCards{display:grid;gap:10px;margin:14px 0 18px}
+.welcomeCard{border:1px solid var(--edge);border-radius:10px;padding:12px 14px;line-height:1.65}
+.welcomeCard b{display:block;margin-bottom:2px}
+.welcomeCard span{color:#56617a;font-size:13px}
+.welcomeSources{margin:12px 0 4px;border-top:1px solid var(--edge)}
+.welcomeSource{display:flex;align-items:center;gap:10px;padding:12px 6px;border-bottom:1px solid var(--edge);cursor:pointer}
+.welcomeSource input{accent-color:var(--violet);width:16px;height:16px}
+.welcomeSource span{margin-left:auto;font-size:12px;color:#16836e}
+.welcomeNav{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.welcomeNav .spacer{flex:1}
+.welcomeNav button{height:38px;padding:0 18px}
+.welcomeNote{font-size:12px;color:#5f6b84;line-height:1.65;margin:10px 0 0}
+.welcomeError{color:#a34405;background:#fff4e8;border-radius:8px;padding:9px 12px;margin:12px 0 0;font-size:13px}
+.demoBanner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:min(1200px,94%);margin:14px auto 0;padding:12px 16px;border-radius:10px;background:#f4f4ff;border:1px solid #e0defa;line-height:1.55}
+.demoBanner[hidden]{display:none}
+.demoBanner div{flex:1;min-width:220px}
+.demoBanner b{display:block}
+.demoBanner span{font-size:13px;color:#56617a}
+.demoBanner button{height:34px}
+.helpSteps{padding-left:20px;line-height:1.95;color:#3c4760}

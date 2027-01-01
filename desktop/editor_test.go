@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,6 +154,64 @@ func TestSkillCatalogRestrictions(t *testing.T) {
 	}
 	if _, err := d.PreviewSkill(key); err != errUnlisted {
 		t.Fatal("stale key accepted")
+	}
+}
+
+func TestSkillBackupLocation(t *testing.T) {
+	d, key, v := skillFixture(t)
+	if v.Backup != "" || v.Backups != 0 {
+		t.Fatal("reported a backup before any edit")
+	}
+	if err := d.OpenBackupFolder("not-a-catalog-key"); err != errUnlisted {
+		t.Fatal("unknown key accepted", err)
+	}
+	if err := d.OpenBackupFolder(key); err != errBackup {
+		t.Fatal("missing backup opened", err)
+	}
+	apply := func(stamp, text, before, after string) SkillPreview {
+		t.Helper()
+		plan, err := parseSkillPlan(`{"changes":[{"before":"`+before+`","after":"`+after+`"}]}`, text)
+		if err != nil {
+			t.Fatal("plan", err)
+		}
+		draft, err := d.editor.stage(key, stamp, plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.ApplySkill(draft.Token); err != nil {
+			t.Fatal(err)
+		}
+		next, err := d.PreviewSkill(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return next
+	}
+	root, err := backupRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := apply(v.Stamp, v.Text, "Next, write", "Write")
+	if first.Backup == "" || first.Backups != 1 || !filepath.IsAbs(first.Backup) || !strings.HasPrefix(first.Backup, root+string(filepath.Separator)) || filepath.Ext(first.Backup) != ".json" {
+		t.Fatal("wrong backup location", first.Backup, first.Backups)
+	}
+	info, err := os.Stat(first.Backup)
+	if err != nil || !info.Mode().IsRegular() {
+		t.Fatal("backup file missing", err)
+	}
+	var saved savedSkill
+	if b, err := os.ReadFile(first.Backup); err != nil || json.Unmarshal(b, &saved) != nil || string(saved.Original) != exampleSkill || saved.At != first.Last.At {
+		t.Fatal("backup content does not match the latest revision")
+	}
+	second := apply(first.Stamp, first.Text, "First, list ingredients", "First list ingredients")
+	if second.Backup == "" || second.Backup == first.Backup || second.Backups != 2 {
+		t.Fatal("second edit did not report the newest backup", second.Backup, second.Backups)
+	}
+	if b, err := os.ReadFile(second.Backup); err != nil || json.Unmarshal(b, &saved) != nil || string(saved.Original) != first.Text {
+		t.Fatal("newest backup should hold the previously applied text")
+	}
+	if _, err := os.Stat(first.Backup); err != nil {
+		t.Fatal("older backup should be kept")
 	}
 }
 

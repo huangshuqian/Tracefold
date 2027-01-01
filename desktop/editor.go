@@ -29,6 +29,10 @@ type SkillPreview struct {
 	Path, Text, Stamp string
 	Tokens            int
 	Last              *SkillRevision
+	// Latest backup for this catalogued file and how many backups exist.
+	// They are derived on read and never stored inside the backup JSON.
+	Backup  string
+	Backups int
 }
 type SkillRevision struct {
 	At                   int64
@@ -184,6 +188,31 @@ func readManifest(path string) (string, error) {
 	}
 	return string(b), nil
 }
+
+// backupSummary returns the newest backup file and the number of backups kept
+// for a catalogued skill path. os.ReadDir sorts by name, so the timestamped
+// files are in write order. Paths always come from revisionDir (app-owned).
+func backupSummary(path string) (string, int, error) {
+	dir, err := revisionDir(path)
+	if err != nil {
+		return "", 0, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", 0, errBackup
+	}
+	file, count := "", 0
+	for _, e := range entries {
+		if e.Type().IsRegular() && filepath.Ext(e.Name()) == ".json" {
+			file, count = filepath.Join(dir, e.Name()), count+1
+		}
+	}
+	if count == 0 {
+		return "", 0, errBackup
+	}
+	return file, count, nil
+}
+
 func (d *Desktop) PreviewSkill(key string) (SkillPreview, error) {
 	ed := &d.editor
 	ed.mu.Lock()
@@ -198,8 +227,28 @@ func (d *Desktop) PreviewSkill(key string) (SkillPreview, error) {
 	if last, err := latestRevision(path); err == nil {
 		last.Current = last.After == v.Stamp
 		v.Last = &last.SkillRevision
+		if file, count, err := backupSummary(path); err == nil {
+			v.Backup, v.Backups = file, count
+		}
 	}
 	return v, nil
+}
+
+// OpenBackupFolder reveals the newest backup of a catalogued skill in the
+// system file manager. The location is derived from the edit key issued by
+// the catalog index; the page cannot pass an arbitrary path.
+func (d *Desktop) OpenBackupFolder(key string) error {
+	d.editor.mu.Lock()
+	path := d.editor.entries[key]
+	d.editor.mu.Unlock()
+	if path == "" {
+		return errUnlisted
+	}
+	file, _, err := backupSummary(path)
+	if err != nil {
+		return err
+	}
+	return revealFile(file)
 }
 
 // Reconstruct disjoint literal edits against the original, never sequential

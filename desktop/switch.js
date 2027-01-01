@@ -34,3 +34,10 @@ function skillState(g){
   if(g.otherCopy)return T('其他副本已优化','Other copy optimized');
   return '';
 }
+function skillStatusText(g){
+  if(g.size?.State==='optimized'&&g.size.Updated){
+    const n=g.events.filter(e=>e.r.At>=g.size.Updated).length;
+    return n?T(`已优化 · 改后已用 ${n} 次`,`Optimized · ${n} load${n===1?'':'s'} since`):T('已优化 · 等使用数据','Optimized · no new loads yet');
+  }
+  return skillState(g)||T(`读取 ${g.events.length} 次 · 重复 ${g.repeats} 次`,`${g.events.length} loads · ${g.repeats} repeats`);
+}

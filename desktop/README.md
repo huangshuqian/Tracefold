@@ -8,6 +8,8 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 
 启动时跟随系统显示语言。中文系统使用简体中文，英文及其他语言使用英文。可在 **更多** 中临时切换，下次启动重新跟随系统。
 
+首次启动会显示可跳过的 3 步引导：认识 Tracefold 与隐私边界 → 勾选检测到的本机工具并开始统计（也可跳过或手动导入）→ 给出下一步入口。完成后在 **更多 → 使用指南** 里点 **再看一遍新手引导** 可以重看；只保存一个完成标记，Windows 位于 `%APPDATA%\Tracefold\onboarding.json`。尚未连接工具时，页面顶部会显示「这是示例数据，不是你的用量」和连接按钮。
+
 1. 初次打开显示合成数据。点 **连接工具** 查看默认目录是否存在。勾选希望统计的来源，点 **开始统计**。也可以选择自己的日志文件夹。
 2. 应用每 15 秒检查所选目录的变化。使用对话框或编辑搜索框时会暂停定时检查。打开 **更多**，点 **立即更新** 可强制重读，**停止更新** 保留当前结果，**清空当前统计** 回到示例。
 3. **导入日志** 支持网页版的五种格式。手动导入成功后会停止自动更新。Cursor 用量 CSV 和 OpenCode 会话 JSON 请使用手动导入。
@@ -24,7 +26,8 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 1. 连接 Codex 或 Antigravity，点 **优化 Skill**。默认显示最近修改的文件，再按近 30 天同会话重复读取次数排序。可搜索名字或路径。仅支持安装目录下的普通 UTF-8 `SKILL.md`（最大 192 KiB）。内置、插件和链接目录只参与统计。
 2. 核对路径，展开 **检查将发送的原文**。点 **发送原文，生成方案** 后，Tracefold 才会将这一份完整文件和用量数字交给所选 Codex 或 Antigravity CLI。该操作联网、使用账号额度，Agent 可能保留记录。原文中可能有密钥或私有路径，请先检查。原文不会进入诊断 MCP 快照。
 3. 左右对照改动，检查指令、触发条件和权限。可以放弃，或点 **确认修改并备份**。Tracefold 只应用能在原文中唯一匹配的正文替换及可选的单行描述修改。文件已变化或无法备份会停止保存。备份含完整原文，未加密，保存在用户配置目录的 `Tracefold/skill-backups` 下，Windows 为 `%APPDATA%\Tracefold\skill-backups`。清空当前统计会保留备份。
-4. 让 Agent 重新加载技能，执行相似任务。再次打开 **优化 Skill**，点该文件看效果。以最近一次修改时刻为界，比较前后各 7 天的本机记录，改后不足 7 天时只统计到当前。范围由「查看用量」决定，仅合计同路径记录。步均用量只含加载后至压缩、结束或窗口边界的未缓存输入和输出，多个区间可能重叠。文件估算、任务差异和日志缺口都可能影响解读。需要撤销时，点 **查看并恢复上一版**，核对后确认恢复。
+4. 让 Agent 重新加载技能，执行相似任务。再次打开 **优化 Skill**，列表会显示「已优化 · 等使用数据」或「已优化 · 改后已用 N 次」。点该文件后，结果页顶部会写出上一版备份的完整路径，可 **复制路径** 或 **打开所在文件夹**；备份是未加密原文，请不要分享该文件夹。需要撤销时点 **查看并恢复上一版**，核对左右差异并确认后才恢复，单纯查看不会改文件。
+   对比区先给一句话结论和状态标签：**还没有改后记录**、**改前没有可比记录**、**样本很少**（前后任一侧少于 3 次读取）或 **可初步参考**（前后各至少 3 次读取）。范围由「查看用量」决定，仅合计同路径记录；以最近一次修改时刻为界，比较前后各 7 天的本机记录，改后不足 7 天时只统计到当前。**文件大小估算**（`SKILL.md` 正文体积）与 **日志实测**（每步未缓存输入和输出）分开显示。展开 **怎么看出来的（明细与口径）** 可看原有五项数字、白话规则和逐次读取记录。步均用量只含加载后至压缩、结束或窗口边界的步骤，多个区间可能重叠；任务差异、模型、缓存和日志缺口都会影响解读，这里不是账单或额度，也不代表改动的因果效果。
 
 ### AI 诊断中心
 
@@ -65,6 +68,8 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 
 Run the unsigned Windows x64 preview from `dist/Tracefold.exe` with WebView2 installed. Start with the synthetic demo. **Connect tools** checks which default folders are present. Select sources and choose **Start tracking** to read their usage. You may also choose a custom folder for JSONL and Gemini session JSON files.
 
+On first launch a skippable three-step guide introduces what Tracefold does and its privacy limits, offers the detected local tools to start tracking, and then points to the next steps. Reopen it from **More → User guide → Show the welcome guide again**. Only a completion flag is stored, at `%APPDATA%\Tracefold\onboarding.json` on Windows. Until a tool is connected, a banner at the top of the page says the numbers are demo data and offers a connect button.
+
 The client checks for changes every 15 seconds while the dashboard is idle. It defers checks during dialogs and search. Under **More**, **Refresh now** forces a full read. **Stop syncing** keeps the current view. **Clear view** restores the demo. A successful manual import stops live updates. Use manual import for Cursor CSV and OpenCode session JSON. Exports use the system save dialog.
 
 The native reader passes usage and attribution fields to the shared JavaScript parser. The live cache is held in memory. The system WebView may keep its usual browser cache. Closing the app ends monitoring. Source selections do not persist across launches.
@@ -80,7 +85,8 @@ The status follows each verified file across sources. Separate copies with the s
 1. Connect Codex or Antigravity, then select **Improve skill**. Search by name or path. Recent edits come first, followed by repeat reads over 30 days. Directly installed UTF-8 manifests up to 192 KiB are eligible. Linked, bundled and plugin skills are read-only.
 2. Check for secrets before clicking **Send text for review**. This sends the selected file and usage numbers to your signed-in Codex or Antigravity CLI. Online calls use quota and the agent may keep records. The file stays out of the diagnostic MCP snapshot.
 3. Check the proposed edits, including triggers and permissions. Discard or choose **Back up and apply**. Tracefold accepts unique literal body edits and an optional one-line description. A changed source or backup failure stops the edit. Backups contain the full unencrypted original under `Tracefold/skill-backups` in the user configuration directory. Clearing usage leaves them in place.
-4. Reload the skill and try similar tasks. Reopen the skill to compare logs for seven days before and after the latest write for the selected usage source. Partial windows end at the current time. Means include uncached input and output after a read until compaction, log end or window end. Intervals can overlap. File size estimates do not predict actual savings. To undo, select **Review previous version** and confirm the restore.
+4. Reload the skill and try similar tasks. Reopen **Improve skill**: the list marks each edited file as **Optimized · no new loads yet** or **Optimized · N loads since**. Opening the skill first shows the full path of the latest backup with **Copy path** and **Show in folder** buttons; the backup is unencrypted, so do not share the folder. Select **Review previous version** to see the side-by-side differences; nothing is restored until you confirm.
+   The comparison card leads with a one-line summary and a text status: **No post-edit record yet**, **Nothing to compare before**, **Small sample** (either side has fewer than 3 loads) or **Early signal** (at least 3 loads on each side). Windows cover 7 days before and after the latest write for the selected usage source; partial windows end at the current time. **File size estimate** (`SKILL.md` text volume) is shown separately from **Observed in logs** (uncached input and output per step). Expand **How this is calculated** for the five numbers, plain-language rules and every counted load. Means include steps after a read until compaction, log end or window end, and intervals can overlap. Task mix, models, caching and missing logs all affect the result; this is not a bill or quota and does not prove the edit caused the difference.
 
 ### AI diagnostics
 

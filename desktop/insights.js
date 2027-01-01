@@ -167,6 +167,22 @@ const Insights=(()=>{
     }
     return {before:windowStats(at-week,at),after:windowStats(at,Math.min(now,at+week)),partial:now<at+week};
   }
-  return {normalize,localDay,shift,prepare,analyze,work,flags,effect,skillView};
+  const verdictRules={week:7*86400000,minLoads:3};
+  // Plain-language state for a skill's before/after comparison. One rule set
+  // is shared by the desktop copy and its tests.
+  function effectVerdict(e,at,now=Date.now()){
+    const week=verdictRules.week,stop=Math.min(now,at+week);
+    const before={start:at-week,end:at,days:7,loads:e.before.loads,steps:e.before.steps,mean:e.before.mean,delta:e.before.delta};
+    const after={start:at,end:stop,days:Math.max(0,(stop-at)/86400000),loads:e.after.loads,steps:e.after.steps,mean:e.after.mean,delta:e.after.delta};
+    const base={before,after,partial:now<at+week,weekEnd:at+week};
+    if(!after.loads)return {...base,state:'after-empty',reason:'no-loads',sample:'none'};
+    if(!after.steps||after.mean==null)return {...base,state:'after-empty',reason:'no-steps',sample:'none'};
+    if(before.mean==null||!before.steps)return {...base,state:'before-empty',reason:'no-before',sample:'none'};
+    const diff=after.mean-before.mean;
+    const percent=before.mean?Math.round(diff/before.mean*1000)/10:null;
+    const sample=before.loads>=verdictRules.minLoads&&after.loads>=verdictRules.minLoads?'ok':'few';
+    return {...base,state:'compared',sample,diff,percent,direction:diff<0?'down':diff>0?'up':'same'};
+  }
+  return {normalize,localDay,shift,prepare,analyze,work,flags,effect,effectVerdict,verdictRules,skillView};
 })();
 if(typeof module!=='undefined')module.exports=Insights;

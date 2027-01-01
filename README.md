@@ -8,7 +8,7 @@
 
 ## Desktop preview
 
-After connecting Codex or Antigravity, choose **Improve skill**. Review one `SKILL.md` before sending its text and usage counts to your selected online agent. Check the proposed changes and confirm to back up and edit the file. Reopen the skill to restore the previous version or compare seven days of usage on either side of the edit. [Review the workflow and privacy details](desktop/README.md#improve-a-skill).
+After connecting Codex or Antigravity, choose **Improve skill**. Review one `SKILL.md` before sending its text and usage counts to your selected online agent. Check the proposed changes and confirm to back up and edit the file; the result page then shows the full backup path with copy and show-in-folder buttons. Reopen the skill to compare seven days of usage on either side of the edit, with a plain-language status (no post-edit record yet, small sample or early signal), separate file-size and log-observed figures, and a detailed breakdown. Review the text differences before confirming a restore. The first launch shows a skippable three-step guide. [Review the workflow and privacy details](desktop/README.md#improve-a-skill).
 
 Open **More → AI advice** to review local suggestions, copy an anonymized prompt or ask your signed-in Codex or Antigravity CLI for recommendations. Online runs use your provider quota. An optional [read-only stdio MCP server](desktop/README.md#ai-diagnostics) shares an explicitly selected snapshot with other agents.
 

@@ -45,6 +45,35 @@ test('skill comparison splits at the write, clips to now and stops at compaction
   assert.deepEqual(weekLater.after,{loads:1,repeats:0,steps:1,mean:50,delta:20});
   assert.equal(weekLater.partial,false);
 });
+test('effect verdict covers every state and sample boundary',()=>{
+  const at=100*86400000;
+  const week=7*86400000;
+  const e=(loads,steps,mean,bloads=4,bmean=1000,bsteps=10)=>({
+    before:{loads:bloads,repeats:0,steps:bsteps,mean:bmean,delta:10},
+    after:{loads,repeats:0,steps,mean,delta:10},partial:true});
+  // No reads after the edit: state after-empty/no-loads, still inside 7 days.
+  let v=I.effectVerdict(e(0,0,null),at,at+2*3600000);
+  assert.equal(v.state,'after-empty'); assert.equal(v.reason,'no-loads'); assert.equal(v.sample,'none');
+  assert.equal(v.before.start,at-7*86400000); assert.equal(v.before.end,at);
+  assert.equal(v.after.start,at); assert.equal(v.after.end,at+2*3600000); assert.equal(v.partial,true);
+  // Read but no following step.
+  v=I.effectVerdict(e(1,0,null),at,at+2*3600000);
+  assert.equal(v.state,'after-empty'); assert.equal(v.reason,'no-steps');
+  // No comparable reads before the edit.
+  v=I.effectVerdict(e(3,20,900,0,null,0),at,at+week);
+  assert.equal(v.state,'before-empty'); assert.equal(v.sample,'none');
+  assert.equal(v.partial,false);
+  // 1-2 reads after the edit: early signal with a small sample.
+  v=I.effectVerdict(e(2,20,800),at,at+3*86400000);
+  assert.equal(v.state,'compared'); assert.equal(v.sample,'few'); assert.equal(v.diff,-200); assert.equal(v.percent,-20); assert.equal(v.direction,'down');
+  assert.equal(v.partial,true); assert.equal(v.after.end,at+3*86400000);
+  // Both sides reach 3 reads: usable for a first reading; at exactly 7 days partial=false.
+  v=I.effectVerdict(e(3,20,1200),at,at+week);
+  assert.equal(v.sample,'ok'); assert.equal(v.diff,200); assert.equal(v.percent,20); assert.equal(v.direction,'up'); assert.equal(v.partial,false);
+  // Only one side short of 3 reads stays in the small-sample tier.
+  assert.equal(I.effectVerdict(e(3,20,900,2,1000),at,at+week).sample,'few');
+  assert.equal(I.effectVerdict({...e(3,20,1000),after:{...e(3,20,1000).after,mean:1000}},at,at+week).direction,'same');
+});
 const uri='file:///e%3A/Gemini/vibecoding';
 const win='E:\\Gemini\\vibecoding';
 const skill='.agents/skills/view/SKILL.md';

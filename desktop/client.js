@@ -18,7 +18,11 @@ window.addEventListener('load',async()=>{
   const choices=agentChoices(host,()=>active);
   const analysis=analysisPanel(host,choices);
   const optimizer=skillOptimizer(host,choices);
+  const welcome=firstRunGuide(host,{labels,onConnect:keys=>sync(keys,null,true),onImport:()=>actions.import()});
   bar.hidden=true;
+  const banner=document.createElement('div');
+  banner.id='demoBanner';banner.className='demoBanner';banner.hidden=true;
+  bar.after(banner);
   const showTime=()=>last?.toLocaleTimeString(en?'en-US':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   function update(){
     const connected=active.length>0;
@@ -34,6 +38,10 @@ window.addEventListener('load',async()=>{
       db!==dbSample?btn('models',T('查看模型','Models'),'layers','outline'):'')+
       (supportsAnalysis?btn('optimize',T('优化 Skill','Improve skill'),'','primary'):
         btn('sources',connected?T('管理工具','Manage tools'):T('连接工具','Connect tools'),'folder','primary'));
+    const demo=!connected&&db===dbSample;
+    banner.hidden=!demo;
+    if(demo)banner.innerHTML=`<div><b>${T('这是示例数据，不是你的用量','Demo data, not your usage')}</b><span>${T('这些数字只用来展示界面。连接本机工具后，这里会换成你自己的统计。','These numbers only show the layout. Connect local tools to see your own usage.')}</span></div>`+
+      btn('sources',T('连接本机工具','Connect local tools'),'folder','primary');
   }
   function more(){
     const link=(id,zh,english)=>btn(id,T(zh,english),'','bare');
@@ -48,11 +56,19 @@ window.addEventListener('load',async()=>{
   }
   function desktopHelp(){
     openBox(T('使用指南','User guide'),
-      para('1. 点「连接工具」，勾选本机工具，点「开始统计」。Cursor 和 OpenCode 请从「更多」导入日志。','1. Choose Connect tools, select sources and start tracking. For Cursor or OpenCode, import logs from More.')+
-      para('2. 连接 Codex 或 Antigravity 后，点「查看项目」看每一步的消耗。想找优化方向，点「更多 → AI 用量建议」。','2. Connect Codex or Antigravity for project and step details. Open More → AI advice for suggestions.')+
-      para('3. 点「优化 Skill」，选一份文件，检查原文后发给自己的 Agent。逐条核对改法，确认后才备份并修改。','3. Choose Improve skill, review one file and send it to your agent. Check the changes before confirming the backup and edit.')+
-      para('4. 实际用几次后，重新打开这个 Skill 查看前后用量，也可以恢复上一版。','4. Use the skill, then reopen it to compare real usage or restore the last version.')+
-      btn('help',T('了解图表和报告','About charts and reports'),'','outline'));
+      `<h3>${T('第一次用，跟着三步走','First time? Three steps')}</h3>
+      <ol class="helpSteps">
+        <li>${T('点「连接工具」，勾选这台电脑上已经用过的工具，再点「开始统计」。只读本机日志，不上传。','Choose Connect tools, tick tools you have used on this PC and start tracking. Logs stay local and are never uploaded.')}</li>
+        <li>${T('首页就是总览。点「查看项目」可以看每个项目、每个会话每一步用了多少。','The home page is your overview. Projects shows usage by project, session and step.')}</li>
+        <li>${T('点「优化 Skill」选一个 Skill：先看要发的原文和改法，确认后才会备份并修改文件。','Choose Improve skill and pick a skill. Review the text and proposed edits; nothing is backed up or saved until you confirm.')}</li>
+      </ol>
+      <h3>${T('改完 Skill 之后','After an edit')}</h3>
+      ${para('结果页会写出上一版备份保存在哪里，可以复制路径或打开所在文件夹；想撤销就点「查看并恢复上一版」。','The result page shows where the previous version was backed up, with copy and show-in-folder buttons. Review previous version undoes the edit.')}
+      ${para('效果对比只看本机日志：按修改时间往前 7 天和往后 7 天统计。改后还没用过时会直接写「还没有改后记录」；前后各达到 3 次读取才会给「可初步参考」，否则只给初步观察。它不是账单或额度。','The comparison uses local logs: 7 days before and 7 days after the edit. Right after editing it says there are no post-edit records yet. Both sides need at least 3 loads for an early signal; otherwise it is a hint only. It is not a bill or quota.')}
+      <h3>${T('没找到日志或想手动导入','No logs or manual import')}</h3>
+      ${para('先在对应工具里实际用一次，再回「连接工具」重试。Cursor CSV 和 OpenCode JSON 请从「更多 → 导入日志」导入。','Use the tool once, then try Connect tools again. For Cursor CSV and OpenCode JSON use More → Import logs.')}
+      ${btn('showWelcome',T('再看一遍新手引导','Show the welcome guide again'),'','outline')}
+      ${btn('help',T('了解图表和报告','About charts and reports'),'','outline')}`);
   }
   function disconnect(){
     optimizer.clear();
@@ -85,25 +101,26 @@ window.addEventListener('load',async()=>{
     };
   }
   async function sync(keys,panel=null,force=false){
-    if(busy)return;
-    if(!keys.length){if(panel)panel.textContent=T('请至少选择一个来源。','Select at least one source.');return;}
+    if(busy)return {ok:false,message:T('正在更新，请稍候再试。','An update is running; try again shortly.')};
+    if(!keys.length){const msg=T('请至少选择一个来源。','Select at least one source.');if(panel)panel.textContent=msg;return {ok:false,message:msg};}
     const current=++epoch;
     busy=true;problem='';update();
     const cancelled=()=>epoch!==current || (panel?(!dialog.open || !panel.isConnected):dialog.open);
+    const cancelResult=()=>({ok:false,cancelled:true,message:T('已取消。','Cancelled.')});
     const lock=state=>dialog.querySelectorAll('[name=source],[data-act=connectLogs],[data-act=customFolder]').forEach(b=>b.disabled=state);
     if(panel){lock(true);panel.textContent=T('正在查找日志…','Looking for logs…');}
     try{
       const scan=await host.Scan(keys);
-      if(cancelled())return;
+      if(cancelled())return cancelResult();
       const files=scan.Files;
       if(!files.length)throw Error('empty');
       if(!panel && !force && !scan.Failed && !db.stats.failed && files.length===cache.size && files.every(f=>cache.get(f.Path)?.version===f.Version)){
-        last=new Date();return;
+        last=new Date();return {ok:true,unchanged:true,tools:active.length};
       }
       const pending=new Map();
       let failed=scan.Failed;
       for(const [i,f] of files.entries()){
-        if(cancelled())return;
+        if(cancelled())return cancelResult();
         const hit=cache.get(f.Path);
         if(!panel && !force && hit?.version===f.Version)pending.set(f.Path,hit);
         else {
@@ -112,7 +129,7 @@ window.addEventListener('load',async()=>{
           catch{failed++;}
         }
       }
-      if(cancelled())return;
+      if(cancelled())return cancelResult();
       const collector=Trace.collector();
       let n=0;
       for(const [path,file] of pending){
@@ -122,11 +139,11 @@ window.addEventListener('load',async()=>{
           feed(line);
           if(++n%3000===0){
             await new Promise(resolve=>setTimeout(resolve,0));
-            if(cancelled())return;
+            if(cancelled())return cancelResult();
           }
         }
       }
-      if(cancelled())return;
+      if(cancelled())return cancelResult();
       const next=collector.finish();
       if(!next.data.length)throw Error('empty');
       if(failed && !panel)throw Error('partial');
@@ -144,11 +161,14 @@ window.addEventListener('load',async()=>{
       page=0;db=next;cache=pending;active=keys;last=new Date();
       if(failed)problem=T('部分文件未读入，请检查数据核对。','Partial import. Review Data checks.');
       render();
+      return {ok:true,tools:keys.length,partial:!!failed};
     }catch(e){
-      if(cancelled())return;
+      if(cancelled())return cancelResult();
       const msg=e.message==='empty'?T('未找到可统计的记录，已保留原结果。','No usable logs. Previous results kept.'):
+        e.message==='partial'?T('部分文件未读入，请检查数据核对。','Partial import. Review Data checks.'):
         T('读取未完成，已保留原结果。请检查目录权限。','Read incomplete. Previous results kept. Check permissions.');
       if(panel)panel.textContent=msg;else problem=msg;
+      return {ok:false,message:msg};
     }finally{
       if(epoch===current){busy=false;if(panel?.isConnected)lock(false);update();}
     }
@@ -207,8 +227,10 @@ window.addEventListener('load',async()=>{
   }
   Object.assign(actions,{sources,more,desktopHelp,optimize:optimizer.open,history,limits,analyze:analysis.open,diagnose:analysis.diagnose,connectLogs:()=>sync(selected(),$('#connection')),
     switchLanguage:()=>{dialog.close();actions.lang();},clearView:()=>{dialog.close();actions.reset();},
-    refreshLogs:()=>{dialog.close();sync(active,null,true);},pauseLogs:()=>{dialog.close();disconnect();}});
+    refreshLogs:()=>{dialog.close();sync(active,null,true);},pauseLogs:()=>{dialog.close();disconnect();},
+    showWelcome:()=>{dialog.close();welcome.start(true);}});
   desktopClient={update,disconnect,save};
   update();
-  setInterval(()=>{if(active.length && !dialog.open && document.activeElement?.id!=='search')sync(active);},15000);
+  welcome.start();
+  setInterval(()=>{if(active.length && !dialog.open && !document.querySelector('dialog[open]') && document.activeElement?.id!=='search')sync(active);},15000);
 });
