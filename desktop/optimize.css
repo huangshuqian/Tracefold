@@ -26,6 +26,12 @@
 .opt pre{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;padding:12px;background:#f6f7fb;border-radius:8px;font:13px/1.6 Consolas,monospace;max-height:32vh;overflow:auto;unicode-bidi:plaintext;margin-bottom:0}
 .optActions{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap}
 #optAgent{padding:8px;border:1px solid var(--edge);border-radius:8px;background:white;color:inherit}
+.optModelRow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0 4px}
+.optModelRow .usageChoice{margin:0}
+#optModelWrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#optModelWrap .modelCustom{min-width:170px;padding:7px 10px;border:1px solid var(--edge);border-radius:8px;background:white;font-size:13px}
+#optModelWrap .modelCustom[hidden]{display:none}
+.opt .modelHint{color:#68738a;font-size:12px;line-height:1.55;margin:0 0 10px}
 .optChange{margin:20px 0}
 .optChange>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px;font-size:13px}
 .optChange pre{margin-top:6px;background:#fff1ef;color:#853829}
@@ -36,6 +42,18 @@
 .optResult :is(th,td){padding:9px 6px;font-size:13px;text-align:right}
 .optResult :is(th,td):first-child{text-align:left}
 @media(max-width:700px){.optChange>div{grid-template-columns:1fr}}
+.optReadOnly{background:#fff8ec;border:1px solid #f1dbae;border-radius:10px;padding:14px 16px;margin:16px 0}
+.optReadOnly b{display:block;font-size:15px;line-height:1.55;color:#7a4b08;margin-bottom:6px}
+.optReadOnly p{margin:0;line-height:1.75;color:#5d4a2e;font-size:13.5px}
+.optReadOnly .optReadOnlyHint{margin-top:8px;font-size:12.5px;color:#6c5a3c}
+.optOfficialBadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#fff1d6;border:1px solid #e8bf77;color:#8a4b06;font-size:11px;font-weight:600;line-height:1.6;font-style:normal;vertical-align:1px}
+.optOfficialWarn{background:#fff4e5;border:2px solid #e08b1a;border-left-width:6px;border-radius:10px;padding:14px 16px;margin:16px 0}
+.optOfficialWarn b{display:block;font-size:15px;line-height:1.55;color:#8b2f0b;margin-bottom:6px}
+.optOfficialWarn p{margin:0;line-height:1.75;color:#5d3a1c;font-size:13.5px}
+.optOfficialWarn .optOfficialHint{margin-top:8px;font-size:12.5px;color:#6d4a22}
+.optRiskCheck{display:flex;align-items:flex-start;gap:9px;background:#fffaf0;border:1px solid #efc98a;border-radius:8px;padding:10px 12px;margin:12px 0;color:#6a3705;font-size:13px;line-height:1.6;cursor:pointer}
+.optRiskCheck input{flex-shrink:0;width:16px;height:16px;margin:2px 0 0;accent-color:#b45309}
+.optActions button:disabled{opacity:.45;cursor:not-allowed}
 .optBackup{background:#fbf7ee;border:1px solid #ecdfc3;border-radius:10px;padding:14px 16px;margin:0 0 14px}
 .optBackup b{display:block;font-size:14px;margin-bottom:8px}
 .optBackupPath{display:block;padding:9px 11px;border-radius:8px;background:#fff;border:1px solid #e6d8bb;font:12.5px/1.55 Consolas,monospace;word-break:break-all;user-select:all;unicode-bidi:plaintext}

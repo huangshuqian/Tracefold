@@ -157,6 +157,64 @@ func TestSkillCatalogRestrictions(t *testing.T) {
 	}
 }
 
+func TestOfficialSkillEditableWithBackup(t *testing.T) {
+	base := t.TempDir()
+	for _, k := range []string{"AppData", "HOME", "XDG_CONFIG_HOME"} {
+		t.Setenv(k, base)
+	}
+	path := filepath.Join(base, ".codex", "skills", ".system", "imagegen", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(exampleSkill), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d := &Desktop{ctx: context.Background()}
+	catalog := []SkillSize{{Path: path, Official: true}}
+	d.editor.index(catalog)
+	if catalog[0].EditID == "" || !catalog[0].Official {
+		t.Fatal("official manifest was not offered for editing")
+	}
+	v, err := d.PreviewSkill(catalog[0].EditID)
+	if err != nil || !v.Official {
+		t.Fatal("official preview failed", err, v.Official)
+	}
+	plan, err := parseSkillPlan(`{"summary":"Shorten","changes":[{"before":"Next, write","after":"Write"}]}`, v.Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposal, err := d.editor.stage(catalog[0].EditID, v.Stamp, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ApplySkill(proposal.Token); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(path); string(now) != plan.Result {
+		t.Fatal("official file was not updated")
+	}
+	after, err := d.PreviewSkill(catalog[0].EditID)
+	if err != nil || after.Backup == "" || after.Last == nil || !after.Last.Current {
+		t.Fatal("official backup missing", err)
+	}
+	revert, err := d.PrepareRestore(catalog[0].EditID, after.Stamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ApplySkill(revert.Token); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(path); string(now) != exampleSkill {
+		t.Fatal("official file was not restored")
+	}
+
+	large := []SkillSize{{Path: path, Official: true, Bytes: (192 << 10) + 1}}
+	d.editor.index(large)
+	if large[0].EditID != "" {
+		t.Fatal("oversized official manifest offered for editing")
+	}
+}
+
 func TestSkillBackupLocation(t *testing.T) {
 	d, key, v := skillFixture(t)
 	if v.Backup != "" || v.Backups != 0 {
@@ -221,7 +279,7 @@ func TestLiveExampleSkill(t *testing.T) {
 		t.Skip("opt-in live CLI check using a synthetic skill only")
 	}
 	d, key, v := makeExample(t, t.TempDir())
-	proposal, err := d.PlanSkill(key, v.Stamp, name, `{"Loads":4,"Repeats":2}`, false)
+	proposal, err := d.PlanSkill(key, v.Stamp, name, `{"Loads":4,"Repeats":2}`, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}

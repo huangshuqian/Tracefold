@@ -28,6 +28,7 @@ type skillEditor struct {
 type SkillPreview struct {
 	Path, Text, Stamp string
 	Tokens            int
+	Official          bool
 	Last              *SkillRevision
 	// Latest backup for this catalogued file and how many backups exist.
 	// They are derived on read and never stored inside the backup JSON.
@@ -121,20 +122,33 @@ func (ed *skillEditor) indexLocked(catalog []SkillSize) {
 	ed.projects = map[string]bool{}
 	ed.pending = nil
 	for i, m := range catalog {
-		if !m.direct {
-			continue
-		}
 		path := filepath.Clean(filepath.FromSlash(m.Path))
-		dir := filepath.Dir(filepath.Dir(path))
-		if !filepath.IsAbs(path) || !strings.EqualFold(filepath.Base(path), "SKILL.md") || filepath.Base(dir) != "skills" || m.Bytes > 192<<10 {
+		if !filepath.IsAbs(path) || !strings.EqualFold(filepath.Base(path), "SKILL.md") || m.Bytes > 192<<10 {
 			continue
 		}
-		// Skip packaged, built-in and system manifests. Directory aliases are
-		// shown in analytics but must be edited at their original installation.
-		switch filepath.Base(filepath.Dir(dir)) {
-		case ".codex", ".agents", ".agent", "antigravity", "antigravity-cli", "config":
-		default:
-			continue
+		official := m.Official || officialSkillPath(path)
+		if official {
+			// Official built-in / plugin files are editable with an explicit
+			// risk confirmation in the UI. They still must live in an official
+			// package path and be a plain regular file.
+			if !officialSkillPath(path) {
+				continue
+			}
+		} else {
+			if !m.direct {
+				continue
+			}
+			dir := filepath.Dir(filepath.Dir(path))
+			if filepath.Base(dir) != "skills" {
+				continue
+			}
+			// Skip packaged, built-in and system manifests. Directory aliases are
+			// shown in analytics but must be edited at their original installation.
+			switch filepath.Base(filepath.Dir(dir)) {
+			case ".codex", ".agents", ".agent", "antigravity", "antigravity-cli", "config":
+			default:
+				continue
+			}
 		}
 		if !plainManifest(path) {
 			continue
@@ -142,6 +156,7 @@ func (ed *skillEditor) indexLocked(catalog []SkillSize) {
 		key := digest(path)
 		ed.entries[key] = path
 		ed.projects[key] = m.Project != ""
+		catalog[i].Official = official
 		catalog[i].EditID = key
 		if last, err := latestRevision(path); err == nil {
 			catalog[i].Updated = last.At
@@ -223,7 +238,7 @@ func (d *Desktop) PreviewSkill(key string) (SkillPreview, error) {
 	if err != nil {
 		return SkillPreview{}, err
 	}
-	v := SkillPreview{Path: path, Text: s, Stamp: digest(s), Tokens: estimate(s)}
+	v := SkillPreview{Path: path, Text: s, Stamp: digest(s), Tokens: estimate(s), Official: officialSkillPath(path)}
 	if last, err := latestRevision(path); err == nil {
 		last.Current = last.After == v.Stamp
 		v.Last = &last.SkillRevision

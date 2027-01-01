@@ -127,6 +127,7 @@ func (ed *skillEditor) history(catalog []SkillSize, installed map[string]string)
 		}
 		m := measureSkill(text)
 		m.Scope, m.Path, m.EditID, m.Updated = scope, filepath.ToSlash(path), key, last.At
+		m.Official = officialSkillPath(path)
 		m.State = revisionState(last, text)
 		ed.entries[key] = path
 		result = append(result, SkillHistory{filepath.Base(filepath.Dir(path)), last.At, last.Restored, &m})

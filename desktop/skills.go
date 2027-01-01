@@ -117,10 +117,21 @@ func (a *activity) shell(input string) {
 type SkillSize struct {
 	State                                                       string
 	direct                                                      bool
+	Official                                                    bool
 	EditID                                                      string
 	Updated                                                     int64
 	Path, Scope, Project                                        string
 	Bytes, Description, Body, DescriptionEstimate, BodyEstimate int
+}
+
+// officialSkillPath marks built-in and plugin packages that travel with a tool
+// (or are managed by its update mechanism) rather than user-owned skills.
+func officialSkillPath(path string) bool {
+	p := "/" + strings.ToLower(filepath.ToSlash(path)) + "/"
+	return strings.Contains(p, "/skills/.system/") ||
+		strings.Contains(p, "/builtin/skills/") ||
+		strings.Contains(p, "/plugins/cache/") ||
+		strings.Contains(p, "/config/plugins/")
 }
 
 func estimate(s string) int {
@@ -268,6 +279,7 @@ func (a *Analysis) inventory(roots map[string]string) {
 			size.Path = filepath.ToSlash(p)
 			size.Scope = scope
 			size.Project = projects[dir]
+			size.Official = officialSkillPath(p)
 			a.Catalog = append(a.Catalog, size)
 			return nil
 		})

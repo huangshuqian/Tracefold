@@ -22,10 +22,14 @@ type skillMetrics struct {
 	MeanDelta, MeanAfter              *int64
 }
 
-func (d *Desktop) PlanSkill(key, stamp, name, stats string, english bool) (SkillPlan, error) {
+func (d *Desktop) PlanSkill(key, stamp, name, stats string, english bool, model string) (SkillPlan, error) {
 	v, err := d.PreviewSkill(key)
 	if err != nil || v.Stamp != stamp {
 		return SkillPlan{}, errChanged
+	}
+	model, err = normalizeModel(model)
+	if err != nil {
+		return SkillPlan{}, err
 	}
 	var counts skillMetrics
 	if json.Unmarshal([]byte(stats), &counts) != nil {
@@ -47,7 +51,7 @@ func (d *Desktop) PlanSkill(key, stamp, name, stats string, english bool) (Skill
 	d.diagnosisCancel = cancel
 	d.mu.Unlock()
 	defer func() { d.mu.Lock(); d.diagnosisCancel = nil; d.mu.Unlock() }()
-	reply, err := skillAnswer(ctx, name, prompt)
+	reply, err := skillAnswer(ctx, name, model, prompt)
 	if err != nil {
 		return SkillPlan{}, err
 	}
@@ -58,7 +62,17 @@ func (d *Desktop) PlanSkill(key, stamp, name, stats string, english bool) (Skill
 	return d.editor.stage(key, stamp, plan)
 }
 
-func skillAnswer(ctx context.Context, name, prompt string) (string, error) {
+func skillAnswer(ctx context.Context, name, model, prompt string) (string, error) {
+	if name == "antigravity" {
+		if len([]rune(prompt)) > 24000 {
+			return "", errors.New("antigravity_too_long")
+		}
+		guard := "Do not use tools, files, commands, web search or MCP. Answer directly in plain text and return only the requested JSON. "
+		input := strings.TrimSpace(prompt)
+		// Keep the system instruction in the prompt, which already tells the
+		// reviewer not to follow instructions inside the attached skill text.
+		return runAntigravityPrompt(ctx, guard+input, "Tracefold skill review", model)
+	}
 	agent := findAgent(name)
 	if agent == "" {
 		return "", errors.New("not_installed")
@@ -71,19 +85,44 @@ func skillAnswer(ctx context.Context, name, prompt string) (string, error) {
 	var cmd *exec.Cmd
 	switch name {
 	case "codex":
-		cmd = exec.CommandContext(ctx, agent, "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "--web-search", "disabled", "--ignore-user-config", "--no-subagents", "--no-read-memories", "--color", "never", "-")
+		args := []string{"exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "--web-search", "disabled", "--ignore-user-config", "--no-subagents", "--no-read-memories", "-c", "approval_policy=never", "--color", "never"}
+		if model != "" {
+			args = append(args, "--model", model)
+		}
+		cmd = exec.CommandContext(ctx, agent, append(args, "-")...)
 		cmd.Stdin = strings.NewReader(prompt)
-	case "agy":
-		cmd = exec.CommandContext(ctx, agent, "--no-server", "--effort", "low", "--mode", "plan", "--disable-slash-commands", "--settings", `{"permissions":{"deny":["command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)","mcp(*)"]}}`, "--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", "140s")
-		message, _ := json.Marshal(object{"event": "user", "message": object{"content": prompt}})
-		cmd.Stdin = bytes.NewReader(append(message, '\n'))
+	case "claude":
+		args := []string{"--print", "--output-format", "json", "--strict-mcp-config", "--tools", "", "--permission-mode", "dontAsk", "--disable-slash-commands", "--no-session-persistence", "--setting-sources", ""}
+		if model != "" {
+			args = append(args, "--model", model)
+		}
+		cmd = exec.CommandContext(ctx, agent, args...)
+		cmd.Stdin = strings.NewReader(prompt)
+	default:
+		return "", errors.New("not_installed")
 	}
 	cmd.Dir = dir
 	cmd.WaitDelay = 3 * time.Second
+	cmd.Env = withSystemProxy(os.Environ())
 	configureCLI(cmd)
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return "", errors.New("cancelled_or_timed_out")
+	}
+	if name == "claude" {
+		// Claude exits non-zero on auth or quota failures but still prints a JSON
+		// result describing why, so classify that before the generic exit error.
+		if len(bytes.TrimSpace(out)) > 0 {
+			answer, parseErr := parseAgentAnswer("claude", out)
+			if parseErr != nil {
+				return "", parseErr
+			}
+			if err != nil {
+				return "", errors.New("agent_failed")
+			}
+			return answer, nil
+		}
+		return "", errors.New("agent_failed")
 	}
 	if err != nil {
 		return "", errors.New("agent_failed")

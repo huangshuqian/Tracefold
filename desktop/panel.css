@@ -37,7 +37,36 @@ dialog.insights{width:min(1200px,96%);height:92dvh;max-height:94dvh}
 .insNotes{padding:14px 16px;background:#f3f4ff;border-left:3px solid var(--violet);line-height:1.7}
 .insNotes p:last-child{margin:0}
 .insPath{color:#66738b;overflow-wrap:anywhere}
-#insNotice:not(:empty){color:#92510b;margin:0 0 10px}
-#skipPath{min-width:280px}
 .insights .scroll+p{margin-top:12px}
-@media(max-width:1000px){.insights .body{padding-inline:14px}.insTotals{padding:10px}.insTotals b{font-size:14px}#native .line{flex-wrap:wrap;justify-content:flex-end;flex-shrink:1}}
+#insNotice:not(:empty){color:#92510b;margin:0 0 10px}
+.insDateSep{margin:0 3px;color:#68738a}
+.insCompareRange{margin:6px 0 16px;padding:14px 16px 12px;border:1px solid #dddff2;border-radius:10px;background:#fafaff}
+.insCompareRangeTitle{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:#68738a;font-size:12px}
+.insCompareRangeTitle b{color:var(--ink);font-size:14px}
+.insCompareRangeRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.insRangeItem{display:flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid #dfe1ee;border-radius:9px;background:white}
+.insRangeTag{font-weight:650;color:#4e5a78;white-space:nowrap}
+.insRangeItem.after .insRangeTag{color:#5040cd}
+.insRangeItem input[type=date]{width:138px;height:32px;margin:0;padding:0 6px}
+.insRangeArrow{color:#8f96ad;font-size:18px;font-weight:650}
+.insCompareRangeRow button{height:36px;padding-inline:16px;flex-shrink:0}
+.insRangeHint{margin:9px 0 0;color:#68738a;font-size:12px;line-height:1.5}
+.insCompareRange #insNotice:not(:empty){margin:8px 0 0}
+.insCompareHead{margin:16px 0 10px}
+.insCompareHead h3{margin:0}
+.insCompareHead .insRangeTag{font-size:12px;font-weight:500;color:#68738a;background:#f0efff;border-radius:4px;padding:3px 7px}
+.compareTotals b{font-size:15px}
+.compareTotals b i{font-style:normal;color:#7a8499;font-weight:500}
+.insRuleAdd{margin:16px 0 0}
+.insRuleAdd label{display:block;margin-bottom:6px;font-weight:600}
+.insRuleAdd input{width:min(480px,100%);height:34px;border:1px solid #dce0ea;border-radius:7px;padding:0 9px;font:inherit}
+.insActions{display:flex;gap:10px;margin-top:16px}
+@media(max-width:1000px){
+  .insights .body{padding-inline:14px}
+  .insTotals{padding:10px}
+  .insTotals b{font-size:14px}
+  #native .line{flex-wrap:wrap;justify-content:flex-end;flex-shrink:1}
+  .insRangeItem{flex:1 1 100%}
+  .insRangeArrow{display:none}
+  .insCompareRangeRow button{width:100%}
+}

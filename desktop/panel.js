@@ -19,7 +19,10 @@ function analysisPanel(host,choices){
   const sort=(a,b)=>b.total-a.total||b.n-a.n;
   const countHeaders=()=>[T('未缓存输入','Uncached'),T('输出','Output'),T('步数','Steps'),T('缓存读','Cache reads'),T('其中推理','Reasoning'),T('加载','Loads')];
   const counts=r=>[fmt(r.input),fmt(r.output),fmt(r.n),fmt(r.cache),r.known?fmt(r.reason)+(r.known<r.n?' *':''):dash,fmt(r.loads)];
-  const stats=t=>`<div class="insTotals">${[...countHeaders(),T('会话','Sessions')].map((s,i)=>`<span>${s}<b>${[...counts(t),fmt(t.sessions.length)][i]}</b></span>`).join('')}</div>`;
+  const headers=()=>[...countHeaders(),T('会话','Sessions')];
+  const stats=t=>`<div class="insTotals">${headers().map((s,i)=>`<span>${s}<b>${[...counts(t),fmt(t.sessions.length)][i]}</b></span>`).join('')}</div>`;
+  const compareStats=(a,b)=>{const A=[...counts(a),fmt(a.sessions.length)],B=[...counts(b),fmt(b.sessions.length)];
+    return `<div class="insTotals compareTotals">${headers().map((s,i)=>`<span>${s}<b><i>${A[i]}</i> → ${B[i]}</b></span>`).join('')}</div>`;};
   function resetRange(last,n=30){
     to=last;from=I.shift(last,1-n);before=I.shift(from,-n);until=I.shift(from,-1);
   }
@@ -115,8 +118,18 @@ function analysisPanel(host,choices){
         dateTime(e.r),(e.repeat?T('重复','Repeat'):T('首次','First'))+(e.r.Skills.length>1?T(' · 共享',' · Shared'):''),
         signedChange(e.delta),e.n,avg(e.after,e.n),e.compressed?T('压缩','Compaction'):e.clipped?T('窗口末','Window end'):T('记录末','Last record')])):'');
   }
-  const datesInput=(start,end)=>`<input type="date" aria-label="${T('开始日期','Start date')}" id="insFrom" value="${start}"> – <input type="date" aria-label="${T('结束日期','End date')}" id="insTo" value="${end}">`;
-  function comparison(){
+  const datesInput=(start,end,prefix='ins',label='')=>{
+    const a=label?esc(label)+' ':'';
+    return `<input type="date" aria-label="${a}${T('开始日期','Start date')}" id="${prefix}From" value="${start}"><span class="insDateSep">${T('至','to')}</span><input type="date" aria-label="${a}${T('结束日期','End date')}" id="${prefix}To" value="${end}">`;
+  };
+  function methodNote(){
+    const m=source.snapshot;
+    return `<details class="insMethod"><summary>${T('估算口径与数据范围','Estimates and coverage')} · ${m.Files} ${T('个日志','logs')} · ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</summary>
+      ${para('仅分析已连接的 Codex（含所选归档）和 Antigravity 两端。按本地日期逐步筛选。Codex 只用响应明细，Antigravity 只用轨迹中的 PLANNER_RESPONSE。压缩只作标记。旧总览按 UTC 读取数据库并包含压缩，数字可能不同。','Only connected Codex and Antigravity sources are analyzed. Local dates apply per step. Codex uses detailed records. Antigravity uses transcript PLANNER_RESPONSE rows. The UTC overview includes database checkpoints.')}
+      ${para('读取为工具调用推断，无法证明读取成功。步号按会话内模型响应编号，重复仅看本窗口。步均只含未缓存输入和输出，加载前从上次压缩后到本步，加载后从下步到压缩、记录末或窗口末。','Read attempts are inferred from calls. Steps are numbered across the session. Repeats count within the window. Means use uncached input plus output, from the last boundary through the load, then until compaction, log end or window end.')}
+      ${para('体积取当前安装目录。粗估每 4 个 ASCII 字符或每个其他字符为 1 Token。没有读取记录也可能是日志缺失、版本变化或未启用。关闭面板后重新打开可重读快照。','Sizes reflect current installations. Estimates count four ASCII characters or one other character per token. Missing reads may reflect version changes, coverage or disabled skills. Reopen to refresh.')}</details>`;
+  }
+  function comparison(notice){
     const bySkill=compare==='skills',a=previous[compare],b=results[compare];
     const keys=[...new Set([...b.keys(),...a.keys()])];
     const pair=(x,y)=>`${fmt(x)} → <b>${fmt(y)}</b>`;
@@ -128,8 +141,19 @@ function analysisPanel(host,choices){
       return [label(k),pair(x?.input||0,y?.input||0),pair(x?.output||0,y?.output||0),pair(x?.n||0,y?.n||0),pair(mean(x),mean(y)),signedChange((y?.total||0)-(x?.total||0))];
     });
     const x=previous.totals,y=results.totals;
-    return `<div class="insCrumb">${T('改前','Before')} ${datesInput(before,until).replaceAll('insFrom','oldFrom').replaceAll('insTo','oldTo')}
-      ${button(T('比较','Compare'),applyRange,'outline')}<span class="insSpace"></span>
+    const range=`<section class="insCompareRange" aria-label="${T('对比范围','Comparison range')}">
+      <div class="insCompareRangeTitle"><b>${T('对比范围','Comparison range')}</b><span>${T('先选两段日期，再点「更新对比」','Pick both date ranges, then update')}</span></div>
+      <div class="insCompareRangeRow">
+        <div class="insRangeItem before"><label class="insRangeTag" for="oldFrom">${T('改前','Before')}</label>${datesInput(before,until,'old',T('改前','Before'))}</div>
+        <span class="insRangeArrow" aria-hidden="true">→</span>
+        <div class="insRangeItem after"><label class="insRangeTag" for="insFrom">${T('改后','After')}</label>${datesInput(from,to,'ins',T('改后','After'))}</div>
+        ${button(T('更新对比','Update comparison'),applyRange,'primary')}
+      </div>
+      <p class="insRangeHint">${T('两个时段相互独立，可以重叠。用量变化按改后减改前计算。','The two windows are independent and may overlap. Work change is after minus before.')}</p>
+      ${notice}
+    </section>`;
+    return range+compareStats(x,y)+
+      `<div class="insCrumb insCompareHead"><h3>${T('对比结果','Comparison result')}</h3><span class="insRangeTag">${T('改前 → 改后','Before → after')}</span><span class="insSpace"></span>
       ${button(T('按项目','By project'),()=>{compare='projects';draw();},bySkill?'outline':'primary')}
       ${button(T('按 Skill','By skill'),()=>{compare='skills';draw();},bySkill?'primary':'outline')}</div>`+
       kv([[T('改前 → 改后，步均未缓存输入加输出','Before → after, mean work per step'),pair(mean(x),mean(y))],
@@ -138,35 +162,44 @@ function analysisPanel(host,choices){
       [T('重复读取率','Repeat rate'),[previous,results].map(z=>pctOf([...z.skills.values()].reduce((s,g)=>s+g.repeats,0),z.totals.loads)).join(' → ')]])+
       table(bySkill?['Skill',T('加载','Loads'),T('重复','Repeats'),T('平均输入增量','Mean input Δ'),T('后续步均','Mean after')]:
         [T('项目','Project'),T('未缓存输入','Uncached'),T('输出','Output'),T('步数','Steps'),T('步均','Mean'),T('用量变化','Work Δ')],rows)+
-      para('两窗独立，可重叠。用量变化按未缓存输入加输出计算。任务难度、模型与缓存也会影响变化。','Windows can overlap. Work means uncached input plus output. Task mix, model and caching may also explain differences.');
+      para('两窗独立，可重叠。用量变化按未缓存输入加输出计算。任务难度、模型与缓存也会影响变化。','Windows can overlap. Work means uncached input plus output. Task mix, model and caching may also explain differences.')+
+      methodNote();
   }
   function editRules(){
     const paths=[...new Set([...source.paths.filter(Boolean),...rules.map(r=>r.path)])];
+    const applyRules=()=>{
+      rules=paths.map((path,i)=>({path,alias:$('#alias'+i).value.trim(),ignore:$('#skip'+i).checked})).filter(r=>r.alias||r.ignore);
+      const path=I.normalize($('#skipPath').value);
+      if(path&&!path.includes('..')){
+        rules=rules.filter(r=>r.path!==path);rules.push({path,alias:'',ignore:true});
+      }
+      scope=null;stack=[];draw();
+    };
     return crumb(T('项目别名与忽略目录','Project aliases and exclusions'))+
       para('相同别名合并统计。忽略目录会排除该路径及子目录。规则仅在本次连接期间生效，不修改日志。','Use the same alias to merge projects. Exclusions include descendants. Rules last for this connection and never edit logs.')+
-      `<div class="insCrumb">${button(T('应用规则','Apply rules'),()=>{
-        rules=paths.map((path,i)=>({path,alias:$('#alias'+i).value.trim(),ignore:$('#skip'+i).checked})).filter(r=>r.alias||r.ignore);
-        const path=I.normalize($('#skipPath').value);
-        if(path&&!path.includes('..')){
-          rules=rules.filter(r=>r.path!==path);rules.push({path,alias:'',ignore:true});
-        }
-        scope=null;stack=[];draw();
-      },'primary')}<input id="skipPath" aria-label="${T('额外忽略目录','Exclude a folder')}" placeholder="${T('额外忽略的父目录（可选）','Optional parent folder to exclude')}"></div>`+
       table([T('项目路径','Project path'),T('别名','Alias'),T('忽略','Ignore')],paths.map((p,i)=>{
         const rule=rules.find(r=>r.path===p);
         return [esc(p),`<input id="alias${i}" aria-label="${T('别名','Alias')} ${i+1}" maxlength="90" value="${esc(rule?.alias||'')}">`,
           `<input type="checkbox" id="skip${i}" aria-label="${T('忽略','Ignore')} ${i+1}" ${rule?.ignore?'checked':''}>`];
-      }));
+      }))+
+      `<div class="insRuleAdd"><label for="skipPath">${T('额外忽略的父目录（可选）','Also exclude a parent folder (optional)')}</label>
+        <input id="skipPath" placeholder="${T('填入文件夹路径，该文件夹及子目录都会被忽略','Path to a folder; it and its subfolders are ignored')}"></div>`+
+      `<div class="insActions">${button(T('应用规则','Apply rules'),applyRules,'primary')}</div>`;
   }
   function applyRange(){
-    const start=$('#insFrom').value,stop=$('#insTo').value;
-    const a=$('#oldFrom')?.value??before,b=$('#oldTo')?.value??until;
-    if(!start||!stop||start>stop||!a||!b||a>b){
-      $('#insNotice').textContent=T('日期不能为空，开始日期须早于或等于结束日期。','Enter valid dates in chronological order.');return;
+    const cmp=tab==='compare',start=$('#insFrom').value,stop=$('#insTo').value;
+    let a,b;
+    if(cmp){
+      a=$('#oldFrom')?.value;b=$('#oldTo')?.value;
+      if(!a||!b||a>b){$('#insNotice').textContent=T('改前的日期不能为空，开始日期须早于或等于结束日期。','Enter valid before dates in chronological order.');return false;}
     }
-    from=start;to=stop;before=a;until=b;draw();
+    if(!start||!stop||start>stop){
+      $('#insNotice').textContent=cmp?T('改后的日期不能为空，开始日期须早于或等于结束日期。','Enter valid after dates in chronological order.'):T('日期不能为空，开始日期须早于或等于结束日期。','Enter valid dates in chronological order.');return false;
+    }
+    if(cmp){before=a;until=b;}
+    from=start;to=stop;draw();return true;
   }
-  const center=diagnosisCenter({host,choices,button,advice,projectName,openSkill:g=>child(()=>health(g)),openProject:p=>child(()=>sessions(p)),refresh:()=>{if(dialog.open&&tab==='diagnose'&&!stack.length&&source)draw();}});
+  const center=diagnosisCenter({host,choices,button,advice,projectName,openSkill:g=>child(()=>health(g)),openProject:p=>child(()=>sessions(p)),optimizeSkill:g=>actions.optimize(g.key,agent),refresh:()=>{if(dialog.open&&tab==='diagnose'&&!stack.length&&source)draw();}});
   function draw(){
     stack=[];
     results=result(from,to);
@@ -181,25 +214,29 @@ function analysisPanel(host,choices){
     if(m.MissingTranscript)notices.push(T(`${m.MissingTranscript} 个数据库无对应轨迹`,`${m.MissingTranscript} databases without transcripts`));
     if(m.Failed||m.Invalid||m.MissingMap||m.CatalogErrors)notices.push(T(`文件失败 ${m.Failed}，无效记录 ${m.Invalid}，项目表缺失 ${m.MissingMap}，目录错误 ${m.CatalogErrors}`,`${m.Failed} read errors, ${m.Invalid} invalid rows, ${m.MissingMap} missing maps, ${m.CatalogErrors} catalog errors`));
     if(results.excluded)notices.push(T(`已忽略 ${results.excluded} 步`,`${results.excluded} excluded steps`));
-    show(()=>`
-      <div class="insTabs">${[['projects',T('按项目','Projects')],['sessions',T('看会话','Sessions')],['skills',T('按 Skill','Skill review')],['compare',T('对比用量','Before / after')],['diagnose',T('AI 用量建议','AI diagnostics')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
-      <span class="insSpace"></span>${button(T('合并或忽略','Folder rules')+(rules.length?' ('+rules.length+')':''),()=>child(editRules),'bare')}</div>
-      <div class="insCrumb">${choices.select('insAgent',agent)}
+    show(()=>{
+      const notice=`<div id="insNotice" role="status">${notices.join(' · ')}</div>`;
+      const tabs=`<div class="insTabs">${[['projects',T('按项目','Projects')],['sessions',T('看会话','Sessions')],['skills',T('按 Skill','Skill review')],['compare',T('对比用量','Before / after')],['diagnose',T('AI 用量建议','AI diagnostics')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
+      <span class="insSpace"></span>${button(T('合并或忽略','Folder rules')+(rules.length?' ('+rules.length+')':''),()=>child(editRules),'bare')}</div>`;
+      const filters=`<div class="insCrumb">${choices.select('insAgent',agent)}
       <select id="insProject" aria-label="${T('项目','Project')}"><option value="-1">${T('全部项目','All projects')}</option>${paths.map((p,i)=>`<option value="${i}" ${scope===p?'selected':''}>${esc(projectName(p))} ${p.includes('/')?' · '+esc(p):''}</option>`).join('')}</select>
-      ${tab==='compare'?T('改后','After'):T('本地日期','Local dates')} ${datesInput(from,to)} ${button(T('应用','Apply'),applyRange,'outline')}
-      ${button(T('全部历史','All dates'),()=>{from=source.first;to=source.last;draw();},'bare')}</div>
-      <div id="insNotice" role="status">${notices.join(' · ')}</div>
-      ${stats(results.totals)}
-      <details class="insMethod"><summary>${T('估算口径与数据范围','Estimates and coverage')} · ${m.Files} ${T('个日志','logs')} · ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</summary>
-      ${para('仅分析已连接的 Codex（含所选归档）和 Antigravity 两端。按本地日期逐步筛选。Codex 只用响应明细，Antigravity 只用轨迹中的 PLANNER_RESPONSE。压缩只作标记。旧总览按 UTC 读取数据库并包含压缩，数字可能不同。','Only connected Codex and Antigravity sources are analyzed. Local dates apply per step. Codex uses detailed records. Antigravity uses transcript PLANNER_RESPONSE rows. The UTC overview includes database checkpoints.')}
-      ${para('读取为工具调用推断，无法证明读取成功。步号按会话内模型响应编号，重复仅看本窗口。步均只含未缓存输入和输出，加载前从上次压缩后到本步，加载后从下步到压缩、记录末或窗口末。','Read attempts are inferred from calls. Steps are numbered across the session. Repeats count within the window. Means use uncached input plus output, from the last boundary through the load, then until compaction, log end or window end.')}
-      ${para('体积取当前安装目录。粗估每 4 个 ASCII 字符或每个其他字符为 1 Token。没有读取记录也可能是日志缺失、版本变化或未启用。关闭面板后重新打开可重读快照。','Sizes reflect current installations. Estimates count four ASCII characters or one other character per token. Missing reads may reflect version changes, coverage or disabled skills. Reopen to refresh.')}</details>
-      ${({projects,sessions,skills,compare:comparison,diagnose:()=>center.view(results,from,to,m)})[tab]()}`);
+      ${tab==='compare'?'':`<span class="insDateLabel">${T('本地日期','Local dates')}</span>${datesInput(from,to)}${button(T('全部历史','All dates'),()=>{from=source.first;to=source.last;draw();},'bare')}`}</div>`;
+      if(tab==='compare')return tabs+filters+comparison(notice);
+      return tabs+filters+notice+stats(results.totals)+methodNote()+
+        ({projects,sessions,skills,diagnose:()=>center.view(results,from,to,m)})[tab]();
+    });
     $('#insAgent').onchange=e=>{
       open(tab,e.target.value,true);
     };
     $('#insProject').onchange=e=>{scope=paths[+e.target.value]??null;draw();};
-    if($('#diagAgent'))$('#diagAgent').onchange=e=>{choices.cli.selected=e.target.value;};
+    dialog.querySelectorAll('.insights input[type=date]').forEach(el=>{
+      el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyRange();}};
+      if(tab!=='compare')el.onchange=applyRange;
+    });
+    if($('#diagAgent'))$('#diagAgent').onchange=e=>{choices.cli.selected=e.target.value;draw();};
+    if($('#diagModel'))choices.bindModel('diagModel',choices.cli.selected);
+    const optional=$('#aiOptional');
+    if(optional)optional.ontoggle=()=>center.setOptional(optional.open);
     if($('#findSkill'))$('#findSkill').oninput=e=>{
       const q=e.target.value.trim().toLowerCase();
       dialog.querySelectorAll('.skillList tbody tr').forEach(tr=>tr.hidden=!tr.cells[0].textContent.toLowerCase().includes(q));

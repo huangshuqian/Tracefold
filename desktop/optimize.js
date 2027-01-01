@@ -29,7 +29,12 @@ function skillOptimizer(host,choices){
       backup_failed:T('备份失败，已停止修改。请检查可用空间。','Backup failed. Check free space.'),
       skill_unavailable:T('无法读写这个文件，请检查路径和权限。','Check the file path and permissions.'),
       cancelled_or_timed_out:T('已取消或超时。','Cancelled or timed out.'),
-      busy:T('请等上一次分析结束。','Wait for the previous analysis to finish.')
+      busy:T('请等上一次分析结束。','Wait for the previous analysis to finish.'),
+      agent_login:T('所选 Agent 未登录或登录已过期，请先登录它。','The selected agent is not signed in. Sign in first.'),
+      agent_quota:T('所选 Agent 的账号额度不足或被限流，请换一个 Agent。','The selected agent has insufficient quota or is rate limited. Try another agent.'),
+      antigravity_not_running:T('未找到正在运行的 Antigravity。请先打开并登录 Antigravity 客户端，再重试。','Antigravity is not running. Open and sign in to Antigravity, then try again.'),
+      antigravity_too_long:T('这份 SKILL.md 较长，Antigravity 一次放不下，请改用 Codex 或 Claude Code。','This SKILL.md is too long for one Antigravity message. Choose Codex or Claude Code instead.'),
+      agent_model:T('所选模型不可用，请换一个模型或选择「跟随默认」。','That model is not available. Choose another model or Use default.')
     }[String(e.message||e)]||T('未能完成，请检查本机日志、Agent 登录状态或网络。','Check your logs, CLI sign-in and connection.');
     show(`<p role="alert">${msg}</p>`+button('again',T('重新查看','Reload')),{again:retry});
   }
@@ -50,10 +55,12 @@ function skillOptimizer(host,choices){
       const to=I.localDay(Date.now()),from=I.shift(to,-29);
       const view=I.skillView(source,I.analyze(source,{from,to}));
       history=view.history;
-      skills=view.skills.filter(g=>g.size?.EditID)
+      const all=view.skills;
+      skills=all.filter(g=>g.size?.EditID)
         .sort((a,b)=>b.size.Updated-a.size.Updated||b.repeats-a.repeats||b.events.length-a.events.length||a.name.localeCompare(b.name));
       const g=key&&skills.find(g=>g.key===key);
-      if(g)select(g);else list();
+      const blocked=key&&all.find(g=>g.key===key);
+      if(g)select(g);else if(blocked)readOnly(blocked);else list();
     }catch(e){if(live(root))error(e);}
   }
   const usageSelect=()=>choices.select('optUsage',usage);
@@ -61,7 +68,17 @@ function skillOptimizer(host,choices){
     $('#optUsage').onchange=e=>open(g?.key,e.target.value,search);
   }
   function bindCli(){
-    if($('#optAgent'))$('#optAgent').onchange=e=>{choices.cli.selected=e.target.value;};
+    const select=$('#optAgent');
+    if(!select)return;
+    select.onchange=e=>{
+      choices.cli.selected=e.target.value;
+      const wrap=$('#optModelWrap');
+      if(wrap){
+        wrap.innerHTML=choices.modelPicker('optModel',choices.cli.selected);
+        choices.bindModel('optModel',choices.cli.selected);
+      }
+    };
+    if($('#optModel'))choices.bindModel('optModel',choices.cli.selected);
   }
   function list(){
     const root=show(`<h3>${T('想优化哪个 Skill？','Choose a skill')}</h3>`+
@@ -77,15 +94,32 @@ function skillOptimizer(host,choices){
       root.querySelector('.optList').innerHTML=skills.map((g,i)=>{
         if(!g.key.toLowerCase().includes(q))return '';
         const path=esc(g.size.Path);
-        return `<button type="button" data-opt="pick" data-index="${i}"><span><b>${esc(g.name)}</b><small title="${path}">${path}</small></span>
+        const badge=g.size?.Official?` <em class="optOfficialBadge">${T('官方原件','official file')}</em>`:'';
+        return `<button type="button" data-opt="pick" data-index="${i}"><span><b>${esc(g.name)}${badge}</b><small title="${path}">${path}</small></span>
           <span>${skillStatusText(g)} ›</span></button>`;
       }).join('')+history.filter(h=>h.Name.toLowerCase().includes(q)).map(h=>
         `<div class="oldSkill"><b>${esc(h.Name||T('未命名 Skill','Unnamed skill'))}</b> · ${h.Restored?T('曾恢复','Restored previously'):T('曾优化','Previously optimized')}
-        <small>${I.localDay(h.At)} · ${T('当前目录中未匹配到原文件','File unavailable in this catalog')}</small></div>`).join('')||para('没有找到可修改的 Skill。系统、插件和链接目录仅供统计。','No editable skills found. System, plugin and linked folders are read-only.');
+        <small>${I.localDay(h.At)} · ${T('当前目录中未匹配到原文件','File unavailable in this catalog')}</small></div>`).join('')||para('没有找到可修改的 Skill。仅显示安装目录下符合条件的普通 SKILL.md。','No editable skills found. Only eligible plain SKILL.md files in installation folders are shown.');
     };
     $('#optFind').oninput=filter;filter();
   }
   const heading=(g,v)=>`<h3>${esc(g.name)}</h3><small>${esc(v.Path)}</small>`;
+  const isOfficial=g=>!!g.size?.Official||/\/skills\/\.system\/|\/builtin\/skills\/|\/plugins\/cache\/|\/config\/plugins\//i.test(String(g.size?.Path||''));
+  function officialWarning(){
+    return `<section class="optOfficialWarn" role="alert">
+      <b>${T('警告：你正在修改官方 Skill 原件','Warning: you are editing the official skill file')}</b>
+      <p>${T('这个 Skill 由工具自带或由插件管理，不是你自己安装的副本。修改原件有风险：工具或插件更新可能覆盖你的修改，改动内置行为也可能影响相关功能。Tracefold 会在写入前自动备份当前文件，可通过「查看并恢复上一版」恢复，但无法保证兼容后续版本。','This skill ships with your tool or is managed by a plugin, not a copy you installed. Editing the original is risky: tool or plugin updates may overwrite your changes, and changing built-in behavior may affect related features. Tracefold backs up the current file before writing and lets you restore it from Review previous version, but it may not be compatible with later versions.')}</p>
+      <p class="optOfficialHint">${T('更稳妥的做法：先复制一份到你自己的 skills 目录，再优化那个副本。','Safer option: copy it into your own skills folder first and improve that copy.')}</p>
+    </section>`;
+  }
+  function readOnly(g){
+    const official=isOfficial(g);
+    const titleText=T('这个 Skill 目前不能直接优化','This skill cannot be edited here');
+    const why=T('它不在可编辑的目录中（例如链接目录或嵌套包），或者文件不满足编辑条件（不是普通文件、超过 192 KB 或无法写入）。Tracefold 只读取它的用量，不会修改它。','It is outside editable skill folders (for example a linked folder or nested package), or does not meet the editing requirements (not a plain file, over 192 KB, or not writable). Tracefold only reads its usage and will not change it.');
+    const hint=official?`<p class="optReadOnlyHint">${T('这是官方或插件管理的 Skill；如果它不符合可编辑条件，可以复制一份到你自己的 skills 目录再优化副本。','This is an official or plugin-managed skill; if it does not meet the editing requirements, copy it into your own skills folder and improve that copy.')}</p>`:'';
+    show(`${button('list',T('‹ 选择其他 Skill','‹ Choose another skill'),'bare')}${heading(g,{Path:g.size?.Path||''})}<section class="optReadOnly" role="alert"><b>${titleText}</b><p>${why}</p>${hint}</section><div class="optActions">${button('list2',T('查看可优化的 Skill','See editable skills'),'primary')}</div>`,
+      {list:list,list2:list});
+  }
   const size=(a,b)=>`<strong>${num(a)} → ${num(b)} Token</strong> · ${T('文件估算','Est. file size')}`;
   const full=(label,text)=>`<details><summary>${label}</summary><pre dir="auto">${esc(text)}</pre></details>`;
   const dt=ms=>{const t=new Date(ms),p=n=>String(n).padStart(2,'0');return `${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;};
@@ -207,6 +241,7 @@ function skillOptimizer(host,choices){
   }
   function review(g,v,expand=false,previous=null){
     const options=choices.cliOptions(status);
+    const official=!!(g.size?.Official||v.Official||isOfficial(g));
     if(v.Last){
       g.size.State=!v.Last.Current?'changed':v.Last.Restored?'restored':'optimized';
       g.size.Updated=v.Last.At;
@@ -214,14 +249,18 @@ function skillOptimizer(host,choices){
     const stats={Loads:g.events.length,Repeats:g.repeats,Sessions:g.sessions.size,Samples:g.samples,
       MeanDelta:g.samples?Math.round(g.delta/g.samples):null,MeanAfter:g.afterN?Math.round(g.after/g.afterN):null};
     const fold=!expand&&v.Last?.Current&&!v.Last.Restored;
-    show((previous?button('back',T('‹ 返回原方案','‹ Previous proposal'),'bare'):button('list',T('‹ 换一个 Skill','‹ Change skill'),'bare'))+heading(g,v)+usageSelect()+
+    const root=show((previous?button('back',T('‹ 返回原方案','‹ Previous proposal'),'bare'):button('list',T('‹ 换一个 Skill','‹ Change skill'),'bare'))+heading(g,v)+usageSelect()+
+      (official?officialWarning():'')+
       (v.Last?comparison(g,v):g.otherCopy?para('另一个同名副本已优化，本文件未修改。','A different copy was optimized. This file is unchanged.'):'')+
       (fold?`<details><summary>${T('再次优化','Improve again')}</summary>`:'')+
       `<p>${T(`约 ${num(v.Tokens)} Token · 近 30 天读取 ${stats.Loads} 次，重复 ${stats.Repeats} 次`,`About ${num(v.Tokens)} tokens · ${stats.Loads} loads, ${stats.Repeats} repeats in 30 days`)}</p>`+
       full(T('检查将发送的原文','Review text to send'),v.Text)+
       (options?para('所选 Agent 会联网处理这份 SKILL.md 原文和用量数字，消耗账号额度，可能保留记录。请先检查敏感信息。生成方案不会改文件。','The agent sends this SKILL.md and usage counts to its service, uses quota and may retain history. Check for secrets first. Proposals do not edit files.')+
-      `<div class="optActions"><label>${T('生成方案','Reviewer')} <select id="optAgent">${options}</select></label>${button('plan',T('发送原文，生成方案','Send text for review'),'primary')}</div>`:
-      para('请先安装并登录 Codex CLI 或 Antigravity CLI。','Install and sign in to Codex CLI or Antigravity CLI.'))+(fold?'</details>':''),
+      `<div class="optModelRow"><label>${T('生成方案','Reviewer')} <select id="optAgent">${options}</select></label><div id="optModelWrap">${choices.modelPicker('optModel',choices.cli.selected)}</div></div>
+      <p class="modelHint">${T('模型不选则跟随该工具当前默认；只影响这次生成方案。','Leave Model on default to use that tool’s current model; applies to this proposal only.')}</p>`+
+      (official?`<label class="optRiskCheck"><input type="checkbox" id="optOfficialRisk"> <span>${T('我了解风险，仍要修改官方 Skill 原件','I understand the risk and still want to edit the official skill file')}</span></label>`:'')+
+      `<div class="optActions">${button('plan',T('发送原文，生成方案','Send text for review'),'primary')}</div>`:
+      para('请先安装并登录 Codex CLI、Claude Code 或 Antigravity。','Install and sign in to Codex CLI, Claude Code or Antigravity.'))+(fold?'</details>':''),
       {list,back:previous,restore:()=>plan(g,v),plan:()=>plan(g,v,$('#optAgent').value,stats),
         copyBackup:()=>copyBackup(v.Backup||''),
         openBackup:async()=>{
@@ -230,6 +269,10 @@ function skillOptimizer(host,choices){
           try{await host.OpenBackupFolder(g.size.EditID);if(note)note.textContent=T('已打开所在文件夹。','Opened the folder.');}
           catch{if(note)note.textContent=T('打不开备份文件夹，可以复制路径后手动打开。','Could not open the folder. Copy the path instead.');}
         }});
+    if(official){
+      const risk=$('#optOfficialRisk'),start=root.querySelector('[data-opt=plan]');
+      if(risk&&start){const sync=()=>{start.disabled=!risk.checked;};risk.onchange=sync;sync();}
+    }
     bindUsage(g);bindCli();
   }
   async function copyBackup(text){
@@ -254,21 +297,28 @@ function skillOptimizer(host,choices){
       (agent?button('cancel',T('取消并重选','Cancel and reselect')):''),{cancel:()=>{host.CancelDiagnosis();running=null;review(g,v,true);}});
     if(agent)running=root;
     try{
-      const draft=agent?await host.PlanSkill(g.size.EditID,v.Stamp,agent,JSON.stringify(stats),en):
+      const model=agent?choices.modelValue(agent):'';
+      const draft=agent?await host.PlanSkill(g.size.EditID,v.Stamp,agent,JSON.stringify(stats),en,model):
         await host.PrepareRestore(g.size.EditID,v.Stamp);
       if(live(root))preview(g,v,draft,agent);
     }catch(e){if(live(root))error(e,()=>select(g));}
     finally{if(running===root)running=null;}
   }
   function preview(g,v,d,agent){
-    const changeAgent=agent&&status.Codex&&status.Antigravity?
+    const available=[status.Codex,status.Claude,status.Antigravity].filter(Boolean).length;
+    const official=!!(g.size?.Official||v.Official||isOfficial(g));
+    const changeAgent=agent&&available>1?
       `<label class="usageChoice">${T('方案来自','Proposed by')}<select id="draftAgent">${choices.cliOptions(status)}</select></label>`:'';
     const confirm=button('apply',d.Restore?T('确认恢复','Confirm restore'):T('确认修改并备份','Back up and apply'),'primary');
     const changes=d.Changes.map((c,i)=>`<div class="optChange"><b>${i+1}. ${esc(c.Why||T('核对修改','Review change'))}</b>
       <div><section>${T('现在','Current')}<pre>${esc(c.Before)}</pre></section><section>${T('改为','Proposed')}<pre>${esc(c.After||T('（删除）','(Remove)'))}</pre></section></div></div>`).join('');
-    show(heading(g,v)+changeAgent+`<p>${size(v.Tokens,d.Tokens)}</p><p>${esc(d.Summary||'')}</p>`+changes+
+    const riskText=d.Restore
+      ?T('我确认要把当前内容写回官方 Skill 原件（写入前会备份当前文件）','I confirm writing back to the official skill file (the current file will be backed up first)')
+      :T('我已核对修改，并确认写入官方 Skill 原件（写入前会自动备份当前文件）','I reviewed the changes and confirm writing to the official skill file (the current file will be backed up first)');
+    const root=show(heading(g,v)+(official?officialWarning():'')+changeAgent+`<p>${size(v.Tokens,d.Tokens)}</p><p>${esc(d.Summary||'')}</p>`+changes+
       (d.Restore?'':full(T('查看修改后的全文','Read full proposal'),d.Result))+
       para('确认后先备份，再替换上面的文件。请核对指令和权限。','Check instructions and permissions. Confirm to back up and replace the file above.')+
+      (official?`<label class="optRiskCheck"><input type="checkbox" id="optApplyRisk"> <span>${riskText}</span></label>`:'')+
       `<div class="optActions">${button('discard',T('放弃','Discard'))}${confirm}</div>`,
       {discard:()=>{host.DiscardSkillPlan();review(g,v,true);},apply:async()=>{
         const root=show(para('正在备份并保存…','Backing up and saving…'));
@@ -279,6 +329,10 @@ function skillOptimizer(host,choices){
           select(g);
         }catch(e){if(live(root))error(e);}
       }},true);
+    if(official){
+      const risk=$('#optApplyRisk'),apply=root.querySelector('[data-opt=apply]');
+      if(risk&&apply){const sync=()=>{apply.disabled=!risk.checked;};risk.onchange=sync;sync();}
+    }
     if($('#draftAgent'))$('#draftAgent').onchange=e=>{
       choices.cli.selected=e.target.value;
       review(g,v,true,()=>{
