@@ -18,7 +18,7 @@ Windows x64 便携版双击 `Tracefold.exe` 即可运行。点 **连接工具**�
 
 ## 第一次使用
 
-1. 要使用多工具版，请解压[源码包](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)，用桌面版 Edge 或 Chrome 打开其中的 **Tracefold.html**。v0.1.0 发布附件仅支持 Claude Code。无需安装、登录或填写 API Key。
+1. 点上方 **下载单文件应用** 获取最新版 **Tracefold.html**，用桌面版 Edge 或 Chrome 打开；也可以解压[源码包](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip)打开其中的同名文件。无需安装、登录或填写 API Key。
 2. 初次打开是合成数据。点 **模型用量** 比较各工具和模型的本期、上期用量，点模型名查看对应会话。这个窗口始终展示所选日期范围和指标下的全部工具和模型。右上角可以切换语言。
 3. 点击 **导入日志**，按工具查看文件位置，或直接拖入多个目录和文件。导入后，工具和模型列表由记录生成。选择「全部工具」再选模型可汇总多个工具里同名的模型。
 4. 下一次导入默认替换结果。勾选 **保留当前结果，追加其他工具** 可分次加载不同工具。同一工具的多个文件请一次选齐。关闭导入窗口可取消操作。

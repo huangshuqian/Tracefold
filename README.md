@@ -18,7 +18,7 @@ On Windows x64, open the portable `Tracefold.exe`. Choose **Connect tools**, sel
 
 ## Try it in a minute
 
-1. For multi-tool support, extract the [source ZIP](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip) and open **Tracefold.html** in desktop Chrome or Edge. The v0.1.0 release attachment supports Claude Code only. No server, account, API key or installation is required.
+1. Download the latest **Tracefold.html** using the link at the top, or extract the [source ZIP](https://github.com/huangshuqian/Tracefold/archive/refs/heads/main.zip) and open its **Tracefold.html** in desktop Chrome or Edge. No server, account, API key or installation is required.
 2. Explore the synthetic demo. **Model usage** shows all tools and models for the selected periods and metric. Click a model to inspect its sessions. Use the language switch for English or Simplified Chinese.
 3. Select **Import logs** for tool-specific instructions or drop multiple folders and files together. Tool and model filters reflect the imported data. Choose **All tools** and a model to combine matching model names across tools.
 4. Imports replace results by default. Check **Keep current results and add other tools** to add a different tool. Select all files from the same tool together. Close the import dialog to cancel.

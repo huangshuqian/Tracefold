@@ -227,7 +227,7 @@ func dispatchMCP(line []byte, key string) object {
 		default:
 			p.ProtocolVersion = "2025-11-25"
 		}
-		result = object{"protocolVersion": p.ProtocolVersion, "serverInfo": object{"name": "tracefold", "version": "0.4.0"}, "capabilities": object{"tools": object{}}}
+		result = object{"protocolVersion": p.ProtocolVersion, "serverInfo": object{"name": "tracefold", "version": desktopVersion}, "capabilities": object{"tools": object{}}}
 	case "ping":
 		result = object{}
 	case "tools/list":

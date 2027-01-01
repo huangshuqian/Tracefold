@@ -53,7 +53,7 @@ func TestMCPSnapshotLifecycle(t *testing.T) {
 	var out bytes.Buffer
 	serveMCP(strings.NewReader(requests), &out, "shared")
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 5 || !strings.Contains(lines[0], "2025-06-18") || strings.Count(lines[1], "readOnlyHint") != 3 {
+	if len(lines) != 5 || !strings.Contains(lines[0], "2025-06-18") || !strings.Contains(lines[0], `"serverInfo":{"name":"tracefold","version":"0.5.1-preview.1"}`) || strings.Count(lines[1], "readOnlyHint") != 3 {
 		t.Fatal("unexpected handshake")
 	}
 	if !strings.Contains(lines[2], `S08`) || strings.Contains(lines[2], "S09") || !strings.Contains(lines[2], "-8") {
