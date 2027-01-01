@@ -6,6 +6,8 @@
 
 Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统需有 WebView2 运行时。预览版未签名，首次打开时 Windows 可能提示发布者未知。
 
+启动时跟随系统显示语言。中文系统使用简体中文，英文及其他语言使用英文。可在 **更多** 中临时切换，下次启动重新跟随系统。
+
 1. 初次打开显示合成数据。点 **连接工具** 查看默认目录是否存在。勾选希望统计的来源，点 **开始统计**。也可以选择自己的日志文件夹。
 2. 应用每 15 秒检查所选目录的变化。使用对话框或编辑搜索框时会暂停定时检查。打开 **更多**，点 **立即更新** 可强制重读，**停止更新** 保留当前结果，**清空当前统计** 回到示例。
 3. **导入日志** 支持网页版的五种格式。手动导入成功后会停止自动更新。Cursor 用量 CSV 和 OpenCode 会话 JSON 请使用手动导入。
@@ -15,10 +17,14 @@ Windows x64 预览版是单文件应用。双击 `dist/Tracefold.exe`，系统�
 
 ### 优化 Skill
 
+首页 **切换工具** 管理自动更新的日志。项目分析和 Skill 页面中的 **查看用量** 可以单独切换本机 Codex、Antigravity 桌面版或 CLI，保留首页连接。只有选择相应来源后才会读取其日志。给建议的 Agent 可在 **生成方案** 或 **方案来自** 旁切换，选择后不会自动发送。再次发送前可返回原方案。
+
+修改状态跟随文件，切换工具后仍显示。不同路径的同名副本分开核对。系统会用备份记录的内容摘要核验文件，标记 **已优化**、**已恢复** 或 **文件已变**。找不到文件时，仅保留历史提示。为跨工具找回项目级 Skill，应用将已核对的本地绝对路径保存在该备份目录的 `manifest.path`。旧版项目记录需先在原来源打开一次分析或优化页来补齐路径。历史记录不额外计入用量或 MCP 摘要。
+
 1. 连接 Codex 或 Antigravity，点 **优化 Skill**。默认显示最近修改的文件，再按近 30 天同会话重复读取次数排序。可搜索名字或路径。仅支持安装目录下的普通 UTF-8 `SKILL.md`（最大 192 KiB）。内置、插件和链接目录只参与统计。
 2. 核对路径，展开 **检查将发送的原文**。点 **发送原文，生成方案** 后，Tracefold 才会将这一份完整文件和用量数字交给所选 Codex 或 Antigravity CLI。该操作联网、使用账号额度，Agent 可能保留记录。原文中可能有密钥或私有路径，请先检查。原文不会进入诊断 MCP 快照。
 3. 左右对照改动，检查指令、触发条件和权限。可以放弃，或点 **确认修改并备份**。Tracefold 只应用能在原文中唯一匹配的正文替换及可选的单行描述修改。文件已变化或无法备份会停止保存。备份含完整原文，未加密，保存在用户配置目录的 `Tracefold/skill-backups` 下，Windows 为 `%APPDATA%\Tracefold\skill-backups`。清空当前统计会保留备份。
-4. 让 Agent 重新加载技能，执行相似任务。再次打开 **优化 Skill**，点该文件看效果。以最近一次修改时刻为界，比较前后各 7 天的本机记录，改后不足 7 天时只统计到当前。范围涵盖已连接的 Codex 和 Antigravity，同路径合计。步均用量只含加载后至压缩、结束或窗口边界的未缓存输入和输出，多个区间可能重叠。文件估算、任务差异和日志缺口都可能影响解读。需要撤销时，点 **查看并恢复上一版**，核对后确认恢复。
+4. 让 Agent 重新加载技能，执行相似任务。再次打开 **优化 Skill**，点该文件看效果。以最近一次修改时刻为界，比较前后各 7 天的本机记录，改后不足 7 天时只统计到当前。范围由「查看用量」决定，仅合计同路径记录。步均用量只含加载后至压缩、结束或窗口边界的未缓存输入和输出，多个区间可能重叠。文件估算、任务差异和日志缺口都可能影响解读。需要撤销时，点 **查看并恢复上一版**，核对后确认恢复。
 
 ### AI 诊断中心
 
@@ -65,10 +71,16 @@ The native reader passes usage and attribution fields to the shared JavaScript p
 
 ### Improve a skill
 
+The desktop client checks the OS display language at startup. Chinese selects Simplified Chinese. All other languages default to English. Switch temporarily in **More**.
+
+Use **Switch tools** on the dashboard to change live connections. Within analysis or skill review, **Usage from** switches the log source independently of the dashboard. **Reviewer** and **Proposed by** switch the CLI without sending the file. You can return to the previous proposal before sending again.
+
+The status follows each verified file across sources. Separate copies with the same name retain independent histories. Tracefold compares the file to its last saved version and marks it optimized, restored or changed. Missing files show historical entries only. For project skills the backup folder stores the verified local absolute path in `manifest.path`. Open analysis or skill review once with the original source to migrate older project records. History adds no usage or MCP rows.
+
 1. Connect Codex or Antigravity, then select **Improve skill**. Search by name or path. Recent edits come first, followed by repeat reads over 30 days. Directly installed UTF-8 manifests up to 192 KiB are eligible. Linked, bundled and plugin skills are read-only.
 2. Check for secrets before clicking **Send text for review**. This sends the selected file and usage numbers to your signed-in Codex or Antigravity CLI. Online calls use quota and the agent may keep records. The file stays out of the diagnostic MCP snapshot.
 3. Check the proposed edits, including triggers and permissions. Discard or choose **Back up and apply**. Tracefold accepts unique literal body edits and an optional one-line description. A changed source or backup failure stops the edit. Backups contain the full unencrypted original under `Tracefold/skill-backups` in the user configuration directory. Clearing usage leaves them in place.
-4. Reload the skill and try similar tasks. Reopen the skill to compare logs for seven days before and after the latest write across connected Codex and Antigravity sources. Partial windows end at the current time. Means include uncached input and output after a read until compaction, log end or window end. Intervals can overlap. File size estimates do not predict actual savings. To undo, select **Review previous version** and confirm the restore.
+4. Reload the skill and try similar tasks. Reopen the skill to compare logs for seven days before and after the latest write for the selected usage source. Partial windows end at the current time. Means include uncached input and output after a read until compaction, log end or window end. Intervals can overlap. File size estimates do not predict actual savings. To undo, select **Review previous version** and confirm the restore.
 
 ### AI diagnostics
 

@@ -20,9 +20,10 @@ import (
 // Only catalogued, user-maintained manifests can be opened. The webview and
 // the model cannot specify a write destination or supply replacement bytes.
 type skillEditor struct {
-	mu      sync.Mutex
-	entries map[string]string
-	pending *skillDraft
+	mu       sync.Mutex
+	entries  map[string]string
+	projects map[string]bool
+	pending  *skillDraft
 }
 type SkillPreview struct {
 	Path, Text, Stamp string
@@ -38,6 +39,7 @@ type savedSkill struct {
 	SkillRevision
 	Original []byte
 	After    string
+	Name     string
 }
 type SkillChange struct{ Before, After, Why string }
 type SkillPlan struct {
@@ -60,12 +62,17 @@ var (
 )
 
 func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
-func revisionDir(path string) (string, error) {
+func backupRoot() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", errBackup
 	}
-	return filepath.Join(base, "Tracefold", "skill-backups", digest(path)), nil
+	return filepath.Join(base, "Tracefold", "skill-backups"), nil
+}
+
+func revisionDir(path string) (string, error) {
+	base, err := backupRoot()
+	return filepath.Join(base, digest(path)), err
 }
 
 func latestRevision(path string) (savedSkill, error) {
@@ -73,6 +80,10 @@ func latestRevision(path string) (savedSkill, error) {
 	if err != nil {
 		return savedSkill{}, err
 	}
+	return readRevision(dir)
+}
+
+func readRevision(dir string) (savedSkill, error) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return savedSkill{}, err
@@ -81,6 +92,10 @@ func latestRevision(path string) (savedSkill, error) {
 		f := files[i]
 		if !f.Type().IsRegular() || filepath.Ext(f.Name()) != ".json" {
 			continue
+		}
+		info, err := f.Info()
+		if err != nil || info.Size() > 300<<10 {
+			return savedSkill{}, errBackup
 		}
 		b, err := os.ReadFile(filepath.Join(dir, f.Name()))
 		var s savedSkill
@@ -95,7 +110,11 @@ func latestRevision(path string) (savedSkill, error) {
 func (ed *skillEditor) index(catalog []SkillSize) {
 	ed.mu.Lock()
 	defer ed.mu.Unlock()
+	ed.indexLocked(catalog)
+}
+func (ed *skillEditor) indexLocked(catalog []SkillSize) {
 	ed.entries = map[string]string{}
+	ed.projects = map[string]bool{}
 	ed.pending = nil
 	for i, m := range catalog {
 		if !m.direct {
@@ -118,9 +137,17 @@ func (ed *skillEditor) index(catalog []SkillSize) {
 		}
 		key := digest(path)
 		ed.entries[key] = path
+		ed.projects[key] = m.Project != ""
 		catalog[i].EditID = key
 		if last, err := latestRevision(path); err == nil {
 			catalog[i].Updated = last.At
+			catalog[i].State = "changed"
+			if text, err := readManifest(path); err == nil {
+				catalog[i].State = revisionState(last, text)
+				if m.Project != "" && catalog[i].State != "changed" {
+					rememberProject(path)
+				}
+			}
 		}
 	}
 }
@@ -338,7 +365,7 @@ func (d *Desktop) ApplySkill(token string) (SkillRevision, error) {
 	if err != nil {
 		return SkillRevision{}, errBackup
 	}
-	err = json.NewEncoder(file).Encode(savedSkill{rev, []byte(current), digest(draft.plan.Result)})
+	err = json.NewEncoder(file).Encode(savedSkill{rev, []byte(current), digest(draft.plan.Result), filepath.Base(filepath.Dir(path))})
 	if err == nil {
 		err = file.Sync()
 	}
@@ -354,6 +381,9 @@ func (d *Desktop) ApplySkill(token string) (SkillRevision, error) {
 	if os.Rename(tmp.Name(), path) != nil {
 		os.Remove(backup)
 		return SkillRevision{}, errUnlisted
+	}
+	if ed.projects[draft.key] {
+		rememberProject(path)
 	}
 	return rev, nil
 }

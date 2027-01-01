@@ -33,7 +33,18 @@ const Insights=(()=>{
     a.total+=work(r);a.loads+=r.Skills.length;a.compact+=Number(r.Compact);
   }
   function prepare(snapshot){
-    const catalog=new Map((snapshot.Catalog||[]).map(c=>[normalize(c.Path),c]));
+    // The same Windows file can arrive through a drive path and a workspace
+    // URI in either order. Keep the edit ID that owns the latest backup.
+    const catalog=new Map();
+    for(const c of snapshot.Catalog||[]){
+      const key=normalize(c.Path),old=catalog.get(key);
+      if(!old||(c.Updated||0)>(old.Updated||0))catalog.set(key,c);
+    }
+    for(const h of snapshot.History||[]){
+      if(!h.File)continue;
+      const key=normalize(h.File.Path),old=catalog.get(key);
+      if(old&&h.File.Updated>(old.Updated||0))catalog.set(key,{...old,...h.File,Project:old.Project,Scope:old.Scope});
+    }
     const agents=new Map(),paths=new Set();
     for(const s of snapshot.Sessions||[]){
       s.path=normalize(s.Project);
@@ -56,6 +67,28 @@ const Insights=(()=>{
     if(path&&rules.some(r=>r.ignore&&(path===r.path||path.startsWith(r.path.endsWith('/')?r.path:r.path+'/'))))return null;
     const alias=rules.find(r=>r.path===path)?.alias;
     return alias?'alias:'+alias:path;
+  }
+  // Display editing history separately from usage. Extra files must never
+  // contribute to ranking, metrics, exports or anonymous MCP snapshots.
+  function skillView(source,results){
+    const rows=new Map(results.skills);
+    const history=[];
+    const remember=m=>{
+      const key=normalize(m.Path),g=rows.get(key);
+      if(g){
+        if(!g.size?.Updated||m.Updated>g.size.Updated)rows.set(key,{...g,size:m});
+      }
+      else rows.set(key,{key,name:key.split('/').at(-2),size:m,events:[],sessions:new Set(),
+        repeats:0,samples:0,afterN:0,short:0,historyOnly:true});
+    };
+    for(const m of source.catalog.values())if(m.Updated)remember(m);
+    for(const item of source.snapshot.History||[]){
+      if(item.File)remember(item.File);
+      else history.push(item);
+    }
+    const optimized=new Set([...rows.values()].filter(g=>g.size?.State==='optimized').map(g=>g.name));
+    const skills=[...rows.values()].map(g=>!g.size?.State&&optimized.has(g.name)?{...g,otherCopy:true}:g);
+    return {skills,history:history.sort((a,b)=>b.At-a.At)};
   }
   function analyze(source,{agent='',from,to,rules=[],project=null,startMs=-Infinity,stopMs=Infinity}){
     const projects=new Map(),skills=new Map(),totals=fresh();
@@ -134,6 +167,6 @@ const Insights=(()=>{
     }
     return {before:windowStats(at-week,at),after:windowStats(at,Math.min(now,at+week)),partial:now<at+week};
   }
-  return {normalize,localDay,shift,prepare,analyze,work,flags,effect};
+  return {normalize,localDay,shift,prepare,analyze,work,flags,effect,skillView};
 })();
 if(typeof module!=='undefined')module.exports=Insights;

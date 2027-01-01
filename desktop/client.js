@@ -1,22 +1,31 @@
 'use strict';
-window.addEventListener('load',()=>{
+window.addEventListener('load',async()=>{
   const host=window.go?.main?.Desktop;
   const bar=$('#native');
   if(!host){
     bar.textContent=T('本机连接不可用，仍可手动导入日志。','Local connection unavailable. You can still import files.');
     return;
   }
+  // A WebView may report a different locale than the OS display language.
+  if(host.SystemLanguage){
+    let language='';
+    try{language=await host.SystemLanguage();}catch{}
+    en=!/^zh(?:[-_]|$)/i.test(language);
+    render();
+  }
   const labels={codex:'Codex',archive:'Codex',claude:'Claude Code',desktop:'Claude Desktop',gemini:'Gemini CLI',antigravity:'Antigravity',agy:'Antigravity CLI'};
   let active=[],cache=new Map(),last=null,problem='',busy=false,epoch=0,custom=null;
-  const analysis=analysisPanel(host,()=>active);
-  const optimizer=skillOptimizer(host,()=>active);
+  const choices=agentChoices(host,()=>active);
+  const analysis=analysisPanel(host,choices);
+  const optimizer=skillOptimizer(host,choices);
   bar.hidden=true;
   const showTime=()=>last?.toLocaleTimeString(en?'en-US':'zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   function update(){
     const connected=active.length>0;
     const state=problem||(connected?T(`已连接 · ${showTime()} 更新`,`Connected · ${showTime()}`):
       busy?T('读取中…','Reading…'):T('本机统计','Local usage'));
-    $('#nav').innerHTML=`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>`+
+    const switcher=connected?btn('sources',T('切换工具','Switch tools'),'','bare'):'';
+    $('#nav').innerHTML=switcher+`<span role="status" class="liveState ${problem?'error':connected?'online':''}">${esc(state)}</span>`+
       btn('more',T('更多','More'),'','outline');
     $('.headline h1').textContent=db===dbSample?T('用量预览','Preview'):T('我的用量','My usage');
     const mainButtons=$('.headline .actions');

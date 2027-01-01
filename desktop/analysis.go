@@ -16,6 +16,7 @@ import (
 // Analysis is an explicit, independent snapshot. Do not reuse the overview's
 // UTC day buckets, cumulative counters or checkpoint generation usage.
 type Analysis struct {
+	History                                                                          []SkillHistory
 	Sessions                                                                         []AnalysisSession
 	Catalog                                                                          []SkillSize
 	Files, Failed, Invalid, Duplicates, MissingMap, MissingTranscript, CatalogErrors int
@@ -302,6 +303,12 @@ func (a *Analysis) antigravity(dir, agent string) {
 
 func (d *Desktop) Analyze(keys []string) Analysis {
 	d.mu.Lock()
+	installed := make(map[string]string)
+	for _, k := range []string{"codex", "antigravity", "agy"} {
+		if root := d.roots[k]; root != "" {
+			installed[k] = filepath.Dir(root)
+		}
+	}
 	roots := map[string]string{}
 	for _, k := range keys {
 		switch k {
@@ -348,7 +355,11 @@ func (d *Desktop) Analyze(keys []string) Analysis {
 		root.Close()
 	}
 	a.inventory(roots)
-	d.editor.index(a.Catalog)
+	if len(roots) > 0 {
+		a.History = d.editor.history(a.Catalog, installed)
+	} else {
+		d.editor.index(nil)
+	}
 	for i := range a.Sessions {
 		s := &a.Sessions[i]
 		s.ID = fmt.Sprintf("%x", sha256.Sum256([]byte(s.Agent+"\x00"+s.ID)))[:12]

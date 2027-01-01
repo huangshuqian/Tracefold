@@ -1,9 +1,9 @@
 'use strict';
-function diagnosisCenter({host,button,advice,projectName,openSkill,openProject,refresh}){
-  let status=null,running=null,error='',reports=new Map(),selected='codex',sharing=false,showSetup=false;
+function diagnosisCenter({host,choices,button,advice,projectName,openSkill,openProject,refresh}){
+  let status=null,running=null,error='',reports=new Map(),sharing=false,showSetup=false;
   const name=key=>key==='codex'?'Codex':'Antigravity CLI';
   const check=async()=>{
-    try{status=await host.DiagnosticStatus();if(!status.Codex&&status.Antigravity)selected='agy';}
+    try{status=await host.DiagnosticStatus();}
     catch{status={};}
   };
   async function copy(text){
@@ -69,7 +69,7 @@ function diagnosisCenter({host,button,advice,projectName,openSkill,openProject,r
     const quoted="'"+path.replaceAll("'","''")+"'";
     const configuration=JSON.stringify({mcpServers:{tracefold:{command:path,args:['mcp']}}},null,2);
     const hasData=data.Totals.Steps>0;
-    const options=agents.map(([key,available])=>`<option value="${key}" ${key===selected?'selected':''} ${available?'':'disabled'}>${name(key)}${available?'':T(' · 未检测到',' · Not found')}</option>`).join('');
+    const options=choices.cliOptions(status)||`<option disabled>${T('未检测到 Agent','No agent found')}</option>`;
     const reportsHTML=[...reports].map(([key,r])=>{
       if(r.raw!==raw||JSON.stringify(r.identities)!==JSON.stringify(identities)){
         const prior=r.response.replace(/\b[SP]\d{2,5}\b/g,id=>r.identities[id]?id+' '+r.identities[id]:id);
@@ -92,7 +92,7 @@ function diagnosisCenter({host,button,advice,projectName,openSkill,openProject,r
       ${para('使用已登录的 CLI 联网，会消耗账号额度。Tracefold 只提供匿名统计，不提供名称、路径、对话或 Skill 原文。','Uses the signed-in CLI online and consumes account quota. Tracefold shares anonymous metrics only, excluding names, paths, conversations and skill text.')}
       ${running?`<div role="status">${name(running.key)} ${T('正在分析，关闭窗口会取消…','is analyzing. Closing cancels…')}</div>${button(T('取消诊断','Cancel'),()=>{cancel();refresh();},'outline')}`:
       `<div class="runLine"><select id="diagAgent" aria-label="${T('诊断 Agent','Diagnosis agent')}">${options}</select>
-      ${hasData&&agents.some(a=>a[1])?button(T('生成建议','Generate'),()=>{selected=$('#diagAgent').value;run(selected,raw,identities,from+' – '+to);},'primary'):''}</div>`}
+      ${hasData&&agents.some(a=>a[1])?button(T('生成建议','Generate'),()=>{choices.cli.selected=$('#diagAgent').value;run(choices.cli.selected,raw,identities,from+' – '+to);},'primary'):''}</div>`}
       ${hasData?button(T('复制脱敏提示词和数据','Copy prompt and summary'),()=>copy(prompt),'outline copyDiag'):para('没有可分析的调用，请调整筛选。','Adjust filters to include calls.')}
       <div id="diagStatus" role="status">${esc(error)}</div><textarea id="copyFallback" hidden readonly></textarea>
       <details><summary>${T('预览匿名摘要','Preview anonymous summary')}</summary><pre>${esc(prompt)}</pre></details>

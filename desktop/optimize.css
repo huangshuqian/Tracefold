@@ -1,5 +1,9 @@
 #native[hidden],.headline [data-act=reset]{display:none}
 #nav [data-act=more]{padding:0 15px;border-radius:9px}
+.usageChoice{display:inline-flex;align-items:center;gap:8px;color:#54607b;font-size:13px}
+.opt .usageChoice{margin:14px 0 0}
+.usageChoice select{border:1px solid var(--edge);border-radius:8px;background:white;color:var(--ink);padding:7px 10px}
+.oldSkill{padding:12px 6px;color:#59657a;border-bottom:1px solid var(--edge)}
 .optResult td:last-child{color:#185c55;font-weight:600}
 .quickLinks{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 18px}
 .quickLinks:last-child{margin-bottom:0}

@@ -115,6 +115,7 @@ func (a *activity) shell(input string) {
 }
 
 type SkillSize struct {
+	State                                                       string
 	direct                                                      bool
 	EditID                                                      string
 	Updated                                                     int64

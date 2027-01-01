@@ -1,5 +1,5 @@
 'use strict';
-function analysisPanel(host,getKeys){
+function analysisPanel(host,choices){
   const I=Insights;
   let rules=[],source,agent='',from,to,before,until,tab='projects',scope=null,stack=[],compare='projects';
   let results,previous,callbacks=[];
@@ -74,10 +74,10 @@ function analysisPanel(host,getKeys){
         r.Compact?`<mark>${T('步后压缩','Compacted after')}</mark>`:''].filter(Boolean).join(' ')||dash,
         fmt(r.Input),fmt(r.Output),fmt(r.Cache),fmt(r.Reason),esc(r.Model)]),'steps');
   }
-  const skillName=g=>`<b>${esc(g.name)}</b><small title="${esc(g.key)}">${esc(g.key.split('/').slice(-5,-2).join('/'))}</small>`;
-  const flags=g=>I.flags(g,results.totals.sessions.length);
+  const skillName=g=>`<b>${esc(g.name)}</b> ${esc(skillState(g))}<small title="${esc(g.key)}">${esc(g.key.split('/').slice(-5,-2).join('/'))}</small>`;
+  const flags=g=>g.historyOnly?[]:I.flags(g,results.totals.sessions.length);
   function skills(){
-    const list=[...results.skills.values()].sort((a,b)=>b.events.length-a.events.length||flags(b).length-flags(a).length||(b.size?.Description||0)-(a.size?.Description||0));
+    const list=I.skillView(source,results).skills.filter(g=>!g.historyOnly||(!scope&&!rules.some(r=>r.ignore))).sort((a,b)=>(b.size?.Updated||0)-(a.size?.Updated||0)||b.events.length-a.events.length||flags(b).length-flags(a).length||(b.size?.Description||0)-(a.size?.Description||0));
     return `<div class="insCrumb"><b>${T('有读取记录','Observed')} ${list.filter(g=>g.events.length).length} / ${list.length}</b>
       <input id="findSkill" placeholder="${T('按 Skill 名称筛选','Filter by skill name')}" aria-label="${T('筛选 Skill','Filter skills')}"></div>`+
       table(['Skill',T('加载','Loads'),T('会话触发率','Sessions %'),T('重复','Repeats'),T('平均输入增量','Mean input Δ'),T('加载后步均','After / step'),T('描述字符','Desc. chars'),T('正文估算','Body est.'),T('建议','Tips')],
@@ -86,6 +86,7 @@ function analysisPanel(host,getKeys){
         para('点击 Skill 查看每次读取的证据。按安装路径区分同名副本。未匹配到当前安装目录时，体积显示为 —。','Select a skill to review the evidence. Copies at different paths are separate. Unknown size means no current manifest matched.');
   }
   function advice(g){
+    if(g.historyOnly)return [];
     const n=g.events.length,m=g.size;
     const notes=flags(g).map(k=>({
       repeat:T(`${n} 次读取中有 ${g.repeats} 次是同一会话的重复读取。可检查重复提示或压缩后重新加载是否必要。`,`${g.repeats} of ${n} reads repeat within a session. Review repeated instructions or reloads after compaction.`),
@@ -98,7 +99,7 @@ function analysisPanel(host,getKeys){
   function health(g){
     const n=g.events.length,m=g.size,notes=advice(g);
     return crumb(esc(g.name))+`<div class="insPath">${esc(g.key)}</div>`+
-      (m?.EditID?button(T('优化这个 Skill','Improve this skill'),()=>actions.optimize(g.key),'primary'):'')+
+      (m?.EditID?button(m.State==='optimized'?T('已优化 · 查看效果','Optimized · View results'):T('优化这个 Skill','Improve this skill'),()=>actions.optimize(g.key,agent),'primary'):'')+
       kv([[T('当前 SKILL.md 字节','Current SKILL.md bytes'),fmt(m?.Bytes)],
         [T('描述字符 / 估算 Token','Description chars / est. tokens'),fmt(m?.Description)+' / '+fmt(m?.DescriptionEstimate)],
         [T('正文字符 / 估算 Token','Body chars / est. tokens'),fmt(m?.Body)+' / '+fmt(m?.BodyEstimate)],
@@ -165,7 +166,7 @@ function analysisPanel(host,getKeys){
     }
     from=start;to=stop;before=a;until=b;draw();
   }
-  const center=diagnosisCenter({host,button,advice,projectName,openSkill:g=>child(()=>health(g)),openProject:p=>child(()=>sessions(p)),refresh:()=>{if(dialog.open&&tab==='diagnose'&&!stack.length&&source)draw();}});
+  const center=diagnosisCenter({host,choices,button,advice,projectName,openSkill:g=>child(()=>health(g)),openProject:p=>child(()=>sessions(p)),refresh:()=>{if(dialog.open&&tab==='diagnose'&&!stack.length&&source)draw();}});
   function draw(){
     stack=[];
     results=result(from,to);
@@ -183,7 +184,7 @@ function analysisPanel(host,getKeys){
     show(()=>`
       <div class="insTabs">${[['projects',T('按项目','Projects')],['sessions',T('看会话','Sessions')],['skills',T('按 Skill','Skill review')],['compare',T('对比用量','Before / after')],['diagnose',T('AI 用量建议','AI diagnostics')]].map(([id,name])=>button(name,()=>{tab=id;draw();},tab===id?'selected':'')).join('')}
       <span class="insSpace"></span>${button(T('合并或忽略','Folder rules')+(rules.length?' ('+rules.length+')':''),()=>child(editRules),'bare')}</div>
-      <div class="insCrumb"><select id="insAgent" aria-label="Agent"><option value="">${T('全部 Agent','All agents')}</option>${[...source.agents.keys()].map(k=>`<option ${agent===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
+      <div class="insCrumb">${choices.select('insAgent',agent)}
       <select id="insProject" aria-label="${T('项目','Project')}"><option value="-1">${T('全部项目','All projects')}</option>${paths.map((p,i)=>`<option value="${i}" ${scope===p?'selected':''}>${esc(projectName(p))} ${p.includes('/')?' · '+esc(p):''}</option>`).join('')}</select>
       ${tab==='compare'?T('改后','After'):T('本地日期','Local dates')} ${datesInput(from,to)} ${button(T('应用','Apply'),applyRange,'outline')}
       ${button(T('全部历史','All dates'),()=>{from=source.first;to=source.last;draw();},'bare')}</div>
@@ -195,19 +196,20 @@ function analysisPanel(host,getKeys){
       ${para('体积取当前安装目录。粗估每 4 个 ASCII 字符或每个其他字符为 1 Token。没有读取记录也可能是日志缺失、版本变化或未启用。关闭面板后重新打开可重读快照。','Sizes reflect current installations. Estimates count four ASCII characters or one other character per token. Missing reads may reflect version changes, coverage or disabled skills. Reopen to refresh.')}</details>
       ${({projects,sessions,skills,compare:comparison,diagnose:()=>center.view(results,from,to,m)})[tab]()}`);
     $('#insAgent').onchange=e=>{
-      agent=e.target.value;scope=null;
-      if(!result(from,to).totals.n)resetRange(source.agents.get(agent)||source.last);
-      draw();
+      open(tab,e.target.value,true);
     };
     $('#insProject').onchange=e=>{scope=paths[+e.target.value]??null;draw();};
+    if($('#diagAgent'))$('#diagAgent').onchange=e=>{choices.cli.selected=e.target.value;};
     if($('#findSkill'))$('#findSkill').oninput=e=>{
       const q=e.target.value.trim().toLowerCase();
       dialog.querySelectorAll('.skillList tbody tr').forEach(tr=>tr.hidden=!tr.cells[0].textContent.toLowerCase().includes(q));
     };
   }
-  async function open(start="projects"){
+  async function open(start="projects",wanted=choices.initial(),switching=false){
+    const filter=switching?$('#findSkill')?.value:'';
+    if(switching)center.cancel();
     tab=start;
-    const keys=getKeys();
+    const keys=choices.keys(wanted);
     if(!keys.some(k=>['codex','archive','antigravity','agy'].includes(k))){
       openBox(title(),para('请先连接 Codex、Antigravity 或 Antigravity CLI 的本机日志。','Connect local Codex or Antigravity sources first.')+btn('sources',T('连接工具','Connect logs'),'folder','primary')+'<div id="externalStatus"></div>');
       const external=$('#externalStatus');
@@ -224,18 +226,25 @@ function analysisPanel(host,getKeys){
     openBox(title(),`<p id="insLoad" role="status">${T('正在核对本机步骤和 Skill 目录…','Reading local steps and skill directories…')}</p>`);
     const load=$('#insLoad');
     try{
-      const data=await host.Analyze(keys);
+      const [data]=await Promise.all([host.Analyze(keys),choices.refresh()]);
       if(!load.isConnected||!dialog.open)return;
-      if(!data.Sessions?.length){load.textContent=T(`未发现有用量明细的会话。读取失败 ${data.Failed}，无效记录 ${data.Invalid}。`,`No detailed calls found. ${data.Failed} read errors, ${data.Invalid} invalid rows.`);return;}
+      if(!data.Sessions?.length){
+        load.insertAdjacentHTML('beforebegin',choices.select('insAgent',wanted));
+        $('#insAgent').onchange=e=>open(tab,e.target.value);
+        load.textContent=T(`未发现有用量明细的会话。读取失败 ${data.Failed}，无效记录 ${data.Invalid}。`,`No detailed calls found. ${data.Failed} read errors, ${data.Invalid} invalid rows.`);return;}
       source=I.prepare(data);
       const days=data.Sessions.flatMap(s=>s.Steps.map(r=>r.day)).sort();
       source.first=days[0];source.last=days.at(-1);
-      agent='';scope=null;if(tab==='diagnose')await center.check();
+      agent=wanted;scope=null;if(tab==='diagnose')await center.check();
       if(!load.isConnected||!dialog.open)return;
-      resetRange(source.last);
+      if(!switching||!result(from,to).totals.n)resetRange(source.last);
       draw();
-    }catch{openBox(title(),para('读取分析数据失败，请检查来源目录。','Analysis unavailable. Check source folders.'));}
+      if(filter&&$('#findSkill')){
+        $('#findSkill').value=filter;
+        $('#findSkill').oninput({target:$('#findSkill')});
+      }
+    }catch{if(dialog.open&&load.isConnected)openBox(title(),para('读取分析数据失败，请检查来源目录。','Analysis unavailable. Check source folders.'));}
   }
   dialog.addEventListener('close',()=>{if(!dialog.open){center.cancel();source=results=previous=null;stack=[];callbacks=[];}});
-  return {open,diagnose:()=>open('diagnose'),clear:()=>{rules=[];center.clear();}};
+  return {open,diagnose:agent=>open('diagnose',agent),clear:()=>{rules=[];center.clear();}};
 }

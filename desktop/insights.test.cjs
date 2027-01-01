@@ -1,5 +1,36 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const I=require('./insights.js');
+test('Windows drive and workspace aliases retain the newest verified edit in either scan order',()=>{
+  const saved={Path:'E:/Work/.agents/skills/view/SKILL.md',Scope:'shared',EditID:'saved',Updated:7,State:'optimized'};
+  const alias={Path:'file:///e%3A/Work/.agents/skills/view/SKILL.md',Scope:'shared',EditID:'alias',Updated:0};
+  for(const Catalog of [[saved,alias],[alias,saved],[alias]]){
+    const s=I.prepare({Sessions:[],Catalog,History:Catalog.length===1?[{File:saved}]:[]});
+    const result=I.analyze(s,range);
+    const {skills}=I.skillView(s,result);
+    assert.equal(skills.length,1);
+    assert.equal(skills[0].size.EditID,'saved');
+    assert.equal(skills[0].size.State,'optimized');
+    assert.equal(result.skills.size,1);
+  }
+});
+test('edit history stays visible across agents without changing usage or merging copies',()=>{
+  const original='C:/User/.codex/skills/view/SKILL.md';
+  const installed={Path:original,Scope:'Codex',Updated:12,State:'optimized',EditID:'a'};
+  const copy={Path:path,Scope:'Antigravity',EditID:'b'};
+  const a=I.prepare({Sessions:[],Catalog:[copy],History:[{File:installed},{File:null,Name:'offline',At:10}]});
+  const result=I.analyze(a,{...range,agent:'Antigravity'});
+  const {skills,history}=I.skillView(a,result);
+  assert.equal(history[0].Name,'offline');
+  assert.equal(skills.length,2);
+  assert.equal(skills.find(g=>g.key===I.normalize(original)).size.State,'optimized');
+  assert.equal(skills.find(g=>g.key===path).otherCopy,true);
+  assert.equal(result.skills.size,1);
+  assert.equal(result.skills.get(path).size.State,undefined);
+  assert.equal(result.totals.n,0);
+  const mixed=I.prepare({Sessions:[],Catalog:[installed,copy]});
+  const view=I.skillView(mixed,I.analyze(mixed,{...range,agent:'Antigravity'}));
+  assert.equal(view.skills.filter(g=>g.size.State==='optimized').length,1);
+});
 test('skill comparison splits at the write, clips to now and stops at compaction',()=>{
   const at=Date.now(), week=7*86400000;
   const step=(ms,n,load=false,Compact=false)=>row(0,n,{At:at+ms,Skills:load?[skill]:[],Compact});
